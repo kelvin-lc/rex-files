@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# Installs (uv tool / pipx) do not read a lockfile, and a local package mirror
+# would rewrite its index URLs on every sync, so it is not committed.
+uv.lock

@@ -1,0 +1,179 @@
+"""The rex-files command."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from importlib import resources
+
+from rex_files import __version__, rex
+
+DEFAULT_WIDTH = 13
+SIDES = ("left", "right")
+SHELLS = ("zsh",)
+
+DESCRIPTION = """\
+Open a file tree in a narrow pane beside the current Rex pane. The tree follows
+that pane: every cd there re-roots it. Click a folder to expand it, click a
+file to preview it; press i to type the selected path into the shell and q to
+close the tree."""
+
+EPILOG = """\
+other commands:
+  rex-files init zsh   print the zsh integration, for ~/.zshrc:
+                         [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"
+  rex-files auto       open the tree if this pane is alone in its window
+  rex-files resume     turn a pane restored after a restart back into a tree
+
+environment:
+  REX_FILES_WIDTH      default width in percent (default 13)
+  REX_FILES_SIDE       default side, left or right (default left)
+  REX_FILES_AUTO=0     turn off opening and restoring trees in the zsh integration"""
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    command = args[0] if args else ""
+    try:
+        if command == "init":
+            return init(args[1:])
+        if command == "auto":
+            return auto()
+        if command == "resume":
+            return resume()
+        if command == "_follow":
+            return follow(args[1:])
+        options = parse_open_args(args)
+        open_tree(options.width, options.side)
+        return 0
+    except rex.RexError as e:
+        print(f"rex-files: {e}", file=sys.stderr)
+        return 1
+
+
+def _percent(value: str) -> int:
+    try:
+        width = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a whole number: {value!r}") from None
+    if not 1 <= width <= 90:
+        raise argparse.ArgumentTypeError("width must be between 1 and 90")
+    return width
+
+
+def _default_width() -> int:
+    try:
+        return _percent(os.environ.get("REX_FILES_WIDTH", str(DEFAULT_WIDTH)))
+    except argparse.ArgumentTypeError:
+        return DEFAULT_WIDTH
+
+
+def _default_side() -> str:
+    side = os.environ.get("REX_FILES_SIDE", "left")
+    return side if side in SIDES else "left"
+
+
+def parse_open_args(args: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="rex-files",
+        usage="rex-files [-h] [-V] [WIDTH] [left|right]",
+        description=DESCRIPTION,
+        epilog=EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "width",
+        nargs="?",
+        type=_percent,
+        default=_default_width(),
+        metavar="WIDTH",
+        help="width of the tree in percent of the split (default %(default)s)",
+    )
+    parser.add_argument(
+        "side",
+        nargs="?",
+        choices=SIDES,
+        default=_default_side(),
+        help="which side of the current pane to open on (default %(default)s)",
+    )
+    parser.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
+    if args[:1] and args[0] in SIDES:  # `rex-files right` means the default width
+        args = [str(_default_width()), *args]
+    return parser.parse_args(args)
+
+
+def open_tree(width: int, side: str, anchor: str | None = None) -> None:
+    """Split ANCHOR (default: this pane) and run the tree in the new pane."""
+    anchor = anchor or rex.current_block()
+    session = rex.session_id()
+    rex.run(
+        "split",
+        "-b",
+        anchor,
+        f"--split={side}",
+        "--ratio",
+        str(width),
+        "-c",
+        os.getcwd(),
+        "--label",
+        rex.TREE_LABEL,
+        "--",
+        sys.executable,
+        "-m",
+        "rex_files",
+        "_follow",
+        anchor,
+        session,
+        str(width),
+        side,
+    )
+
+
+def init(args: list[str]) -> int:
+    if len(args) != 1 or args[0] not in SHELLS:
+        print(f"usage: rex-files init {{{','.join(SHELLS)}}}", file=sys.stderr)
+        return 2
+    script = resources.files("rex_files").joinpath(f"shell/rex-files.{args[0]}")
+    sys.stdout.write(script.read_text(encoding="utf-8"))
+    return 0
+
+
+def auto() -> int:
+    """Open the tree beside this pane if it is the only pane in its window,
+    that is, in a new tab or window but not in a split."""
+    me = rex.current_block()
+    layout = rex.session_layout(rex.session_id())
+    if rex.window_block_count(layout, me) == 1:
+        open_tree(_default_width(), _default_side(), me)
+    return 0
+
+
+def resume() -> int:
+    """Turn this pane, a restored tree pane, back into a tree beside its partner.
+
+    After a restart Rex restores the layout and labels but starts a plain shell
+    in every pane; the zsh integration runs `exec rex-files resume` in a pane
+    labelled "files".
+    """
+    me = rex.current_block()
+    session = rex.session_id()
+    anchor = rex.find_partner(rex.session_layout(session), me)
+    if anchor is None:
+        # Nothing to follow. Rex keeps a pane whose program exits right after
+        # it starts (to show startup errors), so close the pane explicitly.
+        rex.close_block(me)
+        return 0
+    from rex_files.app import run_tree
+
+    run_tree(anchor, session, None, "left")  # keep the width Rex restored
+    return 0
+
+
+def follow(args: list[str]) -> int:
+    """Internal: run the tree in a pane that open_tree created."""
+    anchor, session, width, side = args
+    from rex_files.app import run_tree
+
+    run_tree(anchor, session, int(width), side)
+    return 0
