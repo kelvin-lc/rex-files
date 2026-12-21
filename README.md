@@ -1,23 +1,15 @@
 # rex-files
 
 [![CI](https://github.com/kelvin-lc/rex-files/actions/workflows/ci.yml/badge.svg)](https://github.com/kelvin-lc/rex-files/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/rex-files.svg)](https://pypi.org/project/rex-files/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/kelvin-lc/rex-files/blob/main/LICENSE)
 
-English | [简体中文](README.zh-CN.md)
+English | [简体中文](https://github.com/kelvin-lc/rex-files/blob/main/README.zh-CN.md)
 
 A Warp-style file tree sidebar for the [Rex](https://www.superlogical.com/rex) terminal.
 It sits in a narrow pane beside your shell and **follows your `cd`**.
 
-```
-┌ files ─────────┬ zsh ~/code/app ─────────────────────────────┬ preview ──────────────────┐
-│ 📂 app         │ ➜ app cd src                                │   │ File: main.py         │
-│ ├── 📂 src     │ ➜ src                                       │ 1 │ def main():           │
-│ │   ├── 📄 m…  │                                             │ 2 │     print("hi")       │
-│ │   └── 📄 u…  │                                             │                           │
-│ ├── 📁 tests   │                                             │                           │
-│ └── 📄 READ…   │                                             │                           │
-└────────────────┴─────────────────────────────────────────────┴───────────────────────────┘
-```
+![rex-files beside a zsh pane in Rex](https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/screenshot.png)
 
 > rex-files is an independent project. It is not made by or affiliated with Superlogical, the
 > makers of Rex.
@@ -46,10 +38,13 @@ It sits in a narrow pane beside your shell and **follows your `cd`**.
 ## Install
 
 ```sh
-uv tool install git+https://github.com/kelvin-lc/rex-files
+uv tool install rex-files
 # or
-pipx install git+https://github.com/kelvin-lc/rex-files
+pipx install rex-files
 ```
+
+To try the latest unreleased code instead, install from
+`git+https://github.com/kelvin-lc/rex-files`.
 
 Then, to open a tree in every new tab and restore trees after a restart, add this to
 `~/.zshrc`:
@@ -116,4 +111,4 @@ uv tool install --editable .   # try your changes in Rex
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/kelvin-lc/rex-files/blob/main/LICENSE)

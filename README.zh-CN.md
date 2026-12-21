@@ -1,6 +1,8 @@
 # rex-files
 
-[English](README.md) | 简体中文
+[English](https://github.com/kelvin-lc/rex-files/blob/main/README.md) | 简体中文
+
+![rex-files 在 Rex 里的样子](https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/screenshot.png)
 
 给 [Rex](https://www.superlogical.com/rex) 终端用的 Warp 风格目录树侧栏。它待在 shell 旁边的窄窗格里，**跟着你的 `cd` 走**。
 
@@ -25,10 +27,12 @@
 ## 安装
 
 ```sh
-uv tool install git+https://github.com/kelvin-lc/rex-files
+uv tool install rex-files
 # 或者
-pipx install git+https://github.com/kelvin-lc/rex-files
+pipx install rex-files
 ```
+
+想用还没发版的最新代码，可以改成从 `git+https://github.com/kelvin-lc/rex-files` 安装。
 
 想让每个新标签页自动打开侧栏、重启后自动恢复，在 `~/.zshrc` 里加上：
 
@@ -69,4 +73,4 @@ rex-files 25 right   # 放在右边
 
 ## 许可证
 
-[MIT](LICENSE)
+[MIT](https://github.com/kelvin-lc/rex-files/blob/main/LICENSE)
