@@ -21,7 +21,8 @@ It sits in a narrow pane beside your shell and **follows your `cd`**.
 - **Expands in place.** Click a folder to open or close it, as in Warp or an editor's sidebar.
 - **Previews files.** Click a file to show it in a pane next to your shell: `bat` for code,
   `glow` for Markdown, `less` as a fallback. Images, PDFs and other binary files open in
-  Quick Look on macOS. Clicking another file replaces the preview; `q` closes it.
+  Quick Look on macOS, or in your default app (through `rex open`) elsewhere. Clicking another
+  file replaces the preview; `q` closes it.
 - **Types paths for you.** Press `i` to put the selected path on your shell's command line.
 - **Opens itself** in every new tab or window, and **comes back after a restart** (with the
   zsh integration).
@@ -30,7 +31,7 @@ It sits in a narrow pane beside your shell and **follows your `cd`**.
 ## Requirements
 
 - Rex 1.0 or later, with the `rex` command on your `PATH` (it is, inside Rex panes)
-- Python 3.10 or later, installed through [uv](https://docs.astral.sh/uv/) or pipx
+- [uv](https://docs.astral.sh/uv/) (it brings its own Python) or pipx with Python 3.10 or later
 - Optional: [`bat`](https://github.com/sharkdp/bat) and [`glow`](https://github.com/charmbracelet/glow)
   for nicer previews (`brew install bat glow`)
 - zsh, for the automatic open and restore (the tree itself works in any shell)
@@ -53,6 +54,10 @@ Then, to open a tree in every new tab and restore trees after a restart, add thi
 [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"
 ```
 
+To upgrade, run `uv tool upgrade rex-files` (or `pipx upgrade rex-files`). To uninstall, run
+`uv tool uninstall rex-files` (or `pipx uninstall rex-files`) and remove the line from
+`~/.zshrc`.
+
 ## Usage
 
 In a Rex pane:
@@ -61,6 +66,7 @@ In a Rex pane:
 rex-files            # open on the left, 13% wide
 rex-files 20         # 20% wide
 rex-files 25 right   # on the right
+rex-files --help     # all commands and options
 ```
 
 | In the tree | |
@@ -93,6 +99,7 @@ rex-files 25 right   # on the right
 
 ## Limitations
 
+- Tested on macOS with Rex 1.0.1. Linux should work but has not been tried yet.
 - Following is one way: browsing in the tree does not change your shell's directory.
 - Automatic open and restore are zsh only for now. Contributions for other shells are welcome.
 - The shell integration asks Rex for the pane's label on every new zsh, which takes a few
@@ -108,6 +115,10 @@ uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv tool install --editable .   # try your changes in Rex
 ```
+
+## Contributing
+
+Issues and pull requests are welcome, especially for other shells and for Linux.
 
 ## License
 
