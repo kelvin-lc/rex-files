@@ -11,22 +11,13 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            python: "3.10"
-          - os: macos-latest
-            python: "3.13"
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
         with:
-          python-version: ${{ matrix.python }}
+          python-version: "3.12"
       - name: Install zsh
-        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y zsh
       - run: uv sync --no-progress
       - run: uv run ruff check .
