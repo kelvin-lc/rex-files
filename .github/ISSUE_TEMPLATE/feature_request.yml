@@ -20,4 +20,4 @@ body:
     id: context
     attributes:
       label: Additional context
-      description: Screenshots, examples from other tools (e.g. Warp, Finder), or edge cases.
+      description: Screenshots, examples from other tools (e.g. Finder, VS Code), or edge cases.

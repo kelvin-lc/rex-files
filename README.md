@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/banner.svg" alt="rex-files: a Warp-style file tree sidebar for Rex that follows your shell's cd and opens a native Rex picker on right-click" width="100%">
+  <img src="https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/banner.svg" alt="rex-files: a live file tree sidebar for Rex that follows your shell's cd and opens a native Rex picker on right-click" width="100%">
 </p>
 
 <p align="center">
@@ -15,14 +15,15 @@
 
 # rex-files
 
-**A Warp-style file tree sidebar, for [Rex](https://www.superlogical.com/rex).**
-It sits in a narrow pane beside your shell, **follows every `cd`**, opens Markdown and code directly
-in your desktop apps on double-click or <kbd>Space</kbd>, and pops **Rex's native command-palette
-picker** on right-click with Finder, Typora, Zed, Quick Look, and terminal preview.
+**A live file tree sidebar, built natively for [Rex](https://www.superlogical.com/rex).**
+It docks in a narrow pane beside your shell, **tracks every `cd` in real time**, launches
+Markdown and code directly in your desktop apps on double-click or <kbd>Space</kbd>, and opens
+**Rex's native command-palette picker** on right-click with Finder, installed macOS apps, Quick
+Look, and terminal preview.
 
 > [!NOTE]
-> `rex-files` is an independent project. It is not made by, affiliated with, or endorsed by
-> Superlogical, the makers of Rex.
+> `rex-files` is an independent community project. It is not made by, affiliated with, or endorsed
+> by Superlogical, the makers of Rex.
 
 ## Showcase
 
@@ -30,25 +31,28 @@ picker** on right-click with Finder, Typora, Zed, Quick Look, and terminal previ
   <tr>
     <td width="50%">
       <img src="https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/screenshot.png" alt="rex-files sidebar following a zsh pane in Rex" width="100%">
-      <p align="center"><em>Narrow sidebar following your shell's working directory</em></p>
+      <p align="center"><em>Narrow sidebar synced live with your shell's working directory</em></p>
     </td>
     <td width="50%">
       <img src="https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/context-menu.jpg" alt="Right-click native Rex command-palette menu with Finder, Typora, Zed, and more" width="100%">
-      <p align="center"><em>Right-click native Rex picker (<code>rex.ui.pick</code>) with macOS apps</em></p>
+      <p align="center"><em>Right-click native Rex picker (<code>rex.ui.pick</code>) with dynamic macOS apps</em></p>
     </td>
   </tr>
 </table>
 
 ## Platform support & Rex compatibility
 
-- **macOS** is the primary supported platform (dynamic app discovery via LaunchServices, Finder,
-  Quick Look, and smart defaults for Typora / Zed).
-- **Linux** works for the tree, `cd` following, terminal previews, and `rex open`; automatic
-  open/restore currently targets zsh. Contributions for Linux and other shells are welcome.
-- **Rex compatibility**: tested on **Rex 1.0.1** (API rev 31; `rex.ui.pick` requires rev 17+).
+- **macOS** is the primary supported platform — dynamic app discovery via LaunchServices, Finder
+  integration, Quick Look, and configurable smart defaults (`Typora` for Markdown, `Zed` for
+  code/text).
+- **Linux** supports the directory tree, `cd` tracking, terminal previews, and `rex open`. Shell
+  auto-open and session restore currently target zsh; contributions for other shells and Linux
+  enhancements are welcome.
+- **Rex compatibility**: tested on **Rex 1.0.1** (control API rev 31). Native right-click picker
+  (`rex.ui.pick`) requires API rev 17+; older servers automatically fall back to an in-app modal.
 
-Run `rex-files doctor` at any time to verify your Rex server, zsh integration, Lua picker action,
-configured apps, and preview tools.
+Run `rex-files doctor` at any time to inspect your Rex server, zsh hook, Lua picker action,
+configured apps, and previewers.
 
 ## 🚀 Set it up: paste this to your agent
 
@@ -80,10 +84,10 @@ uv tool install rex-files
 pipx install rex-files
 ```
 
-To try the latest unreleased `main` branch instead, install from
+To try the unreleased `main` branch instead, install from
 `git+https://github.com/kelvin-lc/rex-files`.
 
-Enable automatic open in new tabs and restore after restarts in `~/.zshrc`:
+Enable automatic sidebar open in new tabs and layout restore after restarts in `~/.zshrc`:
 
 ```zsh
 [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"
@@ -98,7 +102,7 @@ rex-files init lua >> ~/.config/rex/init.lua
 rex config reload
 ```
 
-Verify everything is wired up:
+Verify your setup:
 
 ```sh
 rex-files doctor
@@ -115,31 +119,30 @@ uv tool uninstall rex-files    # uninstall (then remove the ~/.zshrc and init.lu
 
 ## Features
 
-- **Follows your shell.** Every `cd` in the pane beside it re-roots the tree via Rex's
-  `pwd_changed` events.
-- **Right-click native "Open with" menu.** Right-click any file or folder (or press <kbd>o</kbd>)
-  to pop Rex's native command-palette picker (`rex.ui.pick`) with Finder, dynamically discovered
-  macOS apps (Typora, Zed, browsers, editors, etc.), Quick Look, terminal split preview
-  (`bat` / `glow`), and copy/insert path actions.
-- **Smart default open.** Single-click a file to select it; double-click or press <kbd>Space</kbd>
-  / <kbd>Enter</kbd> to open Markdown in **Typora**, code/text in **Zed**, and binary files in
-  their system default app.
-- **Types paths for you.** Press <kbd>i</kbd> to insert the shell-quoted relative path right onto
-  your terminal prompt.
-- **Opens itself and survives restarts.** With the zsh integration, every new tab or window gets a
-  sidebar automatically and comes back after Rex restarts.
-- **Cleans up after itself.** Closing your shell pane closes its tree automatically.
+- **Real-time `cd` tracking.** Subscribes to Rex's `pwd_changed` event stream for the adjacent
+  shell pane and re-roots the tree automatically.
+- **Native Rex right-click menu.** Right-click any file or folder (or press <kbd>o</kbd>) to
+  trigger Rex's floating command-palette picker (`rex.ui.pick`) — no cramped text clipping inside a
+  narrow sidebar. Includes Finder, dynamically discovered macOS apps, Quick Look, terminal split
+  preview (`bat` / `glow`), and copy/insert path actions.
+- **Intentional click & keyboard ergonomics.** Single-click a file to select it; double-click or
+  press <kbd>Space</kbd> / <kbd>Enter</kbd> to open Markdown in **Typora**, code/text in **Zed**,
+  and binary files in their system default app.
+- **Zero-friction path insertion.** Press <kbd>i</kbd> to type the shell-quoted relative path
+  directly onto your terminal's command line.
+- **Automatic lifecycle.** Opens automatically in new tabs, restores cleanly after Rex restarts
+  (via zsh integration), and closes itself when its paired shell pane exits.
 
 ## Usage
 
-Open manually in any Rex pane:
+Open manually inside any Rex pane:
 
 ```sh
 rex-files            # open on the left, 13% wide
 rex-files 20         # 20% wide
 rex-files 25 right   # on the right
-rex-files doctor     # verify Rex, zsh, Lua picker, apps, and previewers
-rex-files --help     # all commands and options
+rex-files doctor     # check Rex, zsh, Lua picker, apps, and previewers
+rex-files --help     # show all commands and options
 ```
 
 ### Controls
@@ -150,7 +153,7 @@ rex-files --help     # all commands and options
 | Single-click file | Select file |
 | Double-click file, or <kbd>Space</kbd> / <kbd>Enter</kbd> | Open in default app (Typora for Markdown, Zed for code/text, system default for binary) |
 | Right-click, or <kbd>o</kbd> | Open native action / "Open with" menu |
-| <kbd>i</kbd> | Insert selected path into the shell pane |
+| <kbd>i</kbd> | Insert selected relative path into the shell pane |
 | <kbd>q</kbd> | Close the sidebar |
 
 ### Configuration
@@ -177,7 +180,7 @@ rex-files 0.2.0 (darwin)
   ✓ preview  bat, glow, qlmanage
 ```
 
-Pass `--json` for machine-readable output.
+Pass `--json` for structured output in scripts or agent workflows.
 
 ## How it works
 
@@ -194,28 +197,29 @@ Pass `--json` for machine-readable output.
                                               └──────────────────────────┘
 ```
 
-- `rex-files` splits the current pane with `rex split`, labels the new pane `files`, and sets its
-  width via `session.resize_pane`.
-- The tree subscribes to `rex events -s <anchor> --json`, re-roots on `pwd_changed`, and exits
-  when the followed pane closes.
-- Right-click invokes the `rex_files_pick` Lua action (`rex.ui.pick`) so the menu floats natively
-  over the Rex window instead of clipping inside a narrow sidebar; if the action is not loaded, it
-  falls back gracefully to a Textual modal screen.
-- After a Rex restart, the zsh integration inspects the restored pane's label: `files` runs
+- `rex-files` creates a split via `rex split`, labels the pane `files`, and sets its width with
+  `session.resize_pane`.
+- The tree streams `rex events -s <anchor> --json`, re-rooting on every `pwd_changed` event and
+  exiting cleanly when the paired pane closes.
+- Right-click invokes the `rex_files_pick` Lua action (`rex.ui.pick`) so the action menu floats
+  natively over the Rex window instead of clipping inside a narrow column; when unavailable, it
+  falls back automatically to a Textual modal screen.
+- After a Rex restart, the zsh hook checks the restored pane's label: `files` runs
   `exec rex-files resume` to reattach beside its partner pane, and leftover `preview` panes close.
 
 ## Limitations
 
-- Following is one-way: navigating in the tree does not `cd` your shell.
-- Automatic open and restore currently support zsh only (the tree itself runs in any shell).
+- Sync is one-way: browsing folders in the sidebar does not `cd` your shell.
+- Automatic open and restart restore currently support zsh only (the sidebar itself works with any
+  shell).
 - The zsh hook queries Rex for the pane label on each new shell inside Rex (tens of milliseconds;
   no-op outside Rex).
 
 ## Contributing
 
 See [CONTRIBUTING.md](https://github.com/kelvin-lc/rex-files/blob/main/CONTRIBUTING.md) for the
-module architecture, local development workflow, and test commands. Issues and PRs are welcome,
-especially for other shells and Linux support.
+module architecture, local setup, and check commands. Issues and PRs are welcome, especially for
+additional shells and Linux support.
 
 ## License
 

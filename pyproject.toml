@@ -1,7 +1,7 @@
 [project]
 name = "rex-files"
 dynamic = ["version"]
-description = "A Warp-style file tree sidebar for the Rex terminal that follows your shell's cd."
+description = "A live file tree sidebar for the Rex terminal that follows your shell's cd and opens files via Rex's native picker."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
