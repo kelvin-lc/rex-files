@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- `rex-files doctor` (and `--json`) to check Rex CLI/server connectivity, `$REX_BLOCK`,
+  zsh integration, `rex_files_pick` Lua picker status, default apps (`Typora` / `Zed`),
+  and terminal preview tools (`bat` / `glow` / `qlmanage`).
+- Custom animated SVG banner (`docs/banner.svg`), right-click native picker showcase
+  (`docs/context-menu.jpg`), and `1280×640` GitHub social preview (`docs/social-preview.png`).
+- `CONTRIBUTING.md`, GitHub Issue/PR templates, and `.github/dependabot.yml`.
+
+### Changed
+
+- Redesigned English and Chinese READMEs with a coding-agent quick-setup prompt, platform
+  and Rex compatibility notes, controls/configuration tables, and an architecture diagram.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added
@@ -37,5 +53,6 @@ All notable changes to this project are documented here. The format follows
 - zsh integration (`rex-files init zsh`): opens a tree in each new tab or window and restores
   trees after a restart.
 
+[0.3.0]: https://github.com/kelvin-lc/rex-files/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kelvin-lc/rex-files/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/kelvin-lc/rex-files/releases/tag/v0.1.0
