@@ -11,24 +11,33 @@ from rex_files import __version__, rex
 
 DEFAULT_WIDTH = 13
 SIDES = ("left", "right")
-SHELLS = ("zsh",)
+INIT_TARGETS = {
+    "zsh": "shell/rex-files.zsh",
+    "lua": "lua/rex-files.lua",
+}
 
 DESCRIPTION = """\
 Open a file tree in a narrow pane beside the current Rex pane. The tree follows
 that pane: every cd there re-roots it. Click a folder to expand it, click a
-file to preview it; press i to type the selected path into the shell and q to
-close the tree."""
+file to select it, double-click (or press Space/Enter) on a file to open it in
+its default app (Typora for Markdown, Zed for code/text), right-click (or press
+o) to choose how to open it; press i to type the selected path into the shell
+and q to close the tree."""
 
 EPILOG = """\
 other commands:
   rex-files init zsh   print the zsh integration, for ~/.zshrc:
                          [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"
+  rex-files init lua   print the Rex Lua action for ~/.config/rex/init.lua
   rex-files auto       open the tree if this pane is alone in its window
   rex-files resume     turn a pane restored after a restart back into a tree
 
 environment:
   REX_FILES_WIDTH      default width in percent (default 13)
   REX_FILES_SIDE       default side, left or right (default left)
+  REX_FILES_PREVIEW    auto (default), quicklook, or terminal
+  REX_FILES_MD_APP     app for Space on Markdown files (default Typora)
+  REX_FILES_CODE_APP   app for Space on code/text files (default Zed)
   REX_FILES_AUTO=0     turn off opening and restoring trees in the zsh integration"""
 
 
@@ -131,10 +140,10 @@ def open_tree(width: int, side: str, anchor: str | None = None) -> None:
 
 
 def init(args: list[str]) -> int:
-    if len(args) != 1 or args[0] not in SHELLS:
-        print(f"usage: rex-files init {{{','.join(SHELLS)}}}", file=sys.stderr)
+    if len(args) != 1 or args[0] not in INIT_TARGETS:
+        print(f"usage: rex-files init {{{','.join(INIT_TARGETS)}}}", file=sys.stderr)
         return 2
-    script = resources.files("rex_files").joinpath(f"shell/rex-files.{args[0]}")
+    script = resources.files("rex_files").joinpath(INIT_TARGETS[args[0]])
     sys.stdout.write(script.read_text(encoding="utf-8"))
     return 0
 

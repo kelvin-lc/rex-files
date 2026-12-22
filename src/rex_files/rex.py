@@ -17,6 +17,7 @@ from urllib.parse import unquote, urlparse
 TREE_LABEL = "files"
 PREVIEW_LABEL = "preview"
 OWN_LABELS = frozenset({TREE_LABEL, PREVIEW_LABEL})
+PICK_ACTION = "rex_files_pick"
 
 Layout = dict[str, Any]
 
@@ -85,6 +86,60 @@ def block_pwd(block: str) -> Path | None:
 
 def close_block(block: str) -> None:
     run("block", "close", block, check=False)
+
+
+def parse_pick_response(output: str) -> tuple[str | None, bool]:
+    """Parse JSON returned by `rex do rex_files_pick --json`.
+
+    Returns (chosen_id, supported). When supported is False, the caller can
+    fall back to an in-app menu.
+    """
+    try:
+        data = json.loads(output)
+    except ValueError:
+        return None, False
+    if not isinstance(data, dict):
+        return None, False
+    payload = data.get("result") if isinstance(data.get("result"), dict) else data
+    chosen = payload.get("id")
+    why = payload.get("why")
+    if isinstance(chosen, str):
+        return chosen, True
+    if why in (None, "cancelled", "timeout", "busy"):
+        return None, True
+    return None, False
+
+
+def pick(
+    session: str,
+    block: str,
+    title: str,
+    items: list[dict[str, str]],
+    *,
+    placeholder: str = "搜索操作或应用…",
+    timeout: float = 300,
+) -> tuple[str | None, bool]:
+    """Show Rex's native command-palette picker via the `rex_files_pick` action."""
+    payload = json.dumps({"title": title, "placeholder": placeholder, "items": items})
+    try:
+        output = run(
+            "do",
+            "-s",
+            session,
+            "-b",
+            block,
+            PICK_ACTION,
+            "--args",
+            payload,
+            "--json",
+            "--timeout",
+            f"{int(timeout)}s",
+            check=True,
+            timeout=timeout + 5,
+        )
+    except RexError:
+        return None, False
+    return parse_pick_response(output)
 
 
 # Pure functions over `rex session inspect --json`.
