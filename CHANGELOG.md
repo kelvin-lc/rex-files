@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- Right-click (or `o`) context menu powered by Rex's native command-palette picker
+  (`rex.ui.pick`), with an in-app modal fallback when the Lua action is not configured.
+- `rex-files init lua` to print the `rex_files_pick` action for `~/.config/rex/init.lua`.
+- Dynamic macOS application discovery (`Finder`, `Typora`, `Zed`, browsers, editors, etc.),
+  Quick Look preview, terminal split preview, and copy relative/absolute path actions.
+- Smart default external open on double-click, `Space`, or `Enter` on files (`Typora` for
+  Markdown, `Zed` for code/text, system default for binary files), configurable via
+  `REX_FILES_MD_APP` and `REX_FILES_CODE_APP`.
+- `REX_FILES_PREVIEW` (`auto`, `quicklook`, `terminal`) and Quick Look window reuse across
+  consecutive previews.
+
+### Changed
+
+- Left single-click on a file now selects it without opening a terminal preview pane; folders
+  continue to expand and collapse on single click or `Space`.
+
 ## [0.1.0] - 2026-12-21
 
 ### Added
@@ -17,4 +37,5 @@ All notable changes to this project are documented here. The format follows
 - zsh integration (`rex-files init zsh`): opens a tree in each new tab or window and restores
   trees after a restart.
 
+[0.2.0]: https://github.com/kelvin-lc/rex-files/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/kelvin-lc/rex-files/releases/tag/v0.1.0

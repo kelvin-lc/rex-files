@@ -19,10 +19,13 @@ It sits in a narrow pane beside your shell and **follows your `cd`**.
 - **Follows your shell.** Every `cd` in the pane beside it re-roots the tree, using the
   `pwd_changed` events Rex reports for each pane.
 - **Expands in place.** Click a folder to open or close it, as in Warp or an editor's sidebar.
-- **Previews files.** Click a file to show it in a pane next to your shell: `bat` for code,
-  `glow` for Markdown, `less` as a fallback. Images, PDFs and other binary files open in
-  Quick Look on macOS, or in your default app (through `rex open`) elsewhere. Clicking another
-  file replaces the preview; `q` closes it.
+- **Right-click "Open with" menu.** Right-click any file or folder (or press `o`) to open Rex's
+  native command-palette picker with Finder, installed macOS apps (such as Typora and Zed),
+  Quick Look, terminal split preview (`bat` / `glow`), and copy/insert path actions.
+- **Opens files cleanly.** Single-click a file to select it; double-click or press `Space` /
+  `Enter` to open Markdown in Typora, code/text in Zed, and other files in their system default
+  app. Terminal preview (`bat` / `glow` / `less`) and Quick Look remain one click away in the
+  right-click menu.
 - **Types paths for you.** Press `i` to put the selected path on your shell's command line.
 - **Opens itself** in every new tab or window, and **comes back after a restart** (with the
   zsh integration).
@@ -54,6 +57,14 @@ Then, to open a tree in every new tab and restore trees after a restart, add thi
 [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"
 ```
 
+To use Rex's native floating picker for the right-click menu (optional; falls back to an in-app
+menu without it), add the Lua action to `~/.config/rex/init.lua` and reload Rex:
+
+```sh
+rex-files init lua >> ~/.config/rex/init.lua
+rex config reload
+```
+
 To upgrade, run `uv tool upgrade rex-files` (or `pipx upgrade rex-files`). To uninstall, run
 `uv tool uninstall rex-files` (or `pipx uninstall rex-files`) and remove the line from
 `~/.zshrc`.
@@ -71,8 +82,10 @@ rex-files --help     # all commands and options
 
 | In the tree | |
 | --- | --- |
-| Click a folder, or <kbd>Enter</kbd> | expand or collapse it |
-| Click a file, or <kbd>Enter</kbd> | preview it (<kbd>q</kbd> in the preview closes it) |
+| Click a folder, or <kbd>Space</kbd> / <kbd>Enter</kbd> | expand or collapse it |
+| Click a file | select it |
+| Double-click a file, or <kbd>Space</kbd> / <kbd>Enter</kbd> | open it in its default app (Typora for Markdown, Zed for code/text) |
+| Right-click, or <kbd>o</kbd> | open the action / "Open with" menu (Finder, apps, Quick Look, terminal preview, copy path) |
 | <kbd>i</kbd> | type the selected path into the shell beside the tree |
 | <kbd>q</kbd> | close the tree |
 
@@ -82,6 +95,9 @@ rex-files --help     # all commands and options
 | --- | --- | --- |
 | `REX_FILES_WIDTH` | `13` | default width, in percent of the split |
 | `REX_FILES_SIDE` | `left` | default side, `left` or `right` |
+| `REX_FILES_MD_APP` | `Typora` | macOS app used on double-click / `Space` for Markdown files (set empty for system default) |
+| `REX_FILES_CODE_APP` | `Zed` | macOS app used on double-click / `Space` for code/text files (set empty for system default) |
+| `REX_FILES_PREVIEW` | `auto` | preview mode (`auto`, `quicklook`, or `terminal`) |
 | `REX_FILES_AUTO` | `1` | set to `0` to stop the zsh integration from opening and restoring trees |
 
 ## How it works

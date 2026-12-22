@@ -12,7 +12,8 @@
 
 - **跟随 shell**：旁边窗格每次 `cd`，目录树就换到新目录。原理是监听 Rex 为每个窗格发出的 `pwd_changed` 事件。
 - **原地展开**：点击文件夹就地展开或折叠，和 Warp、编辑器侧栏一样。
-- **预览文件**：点击文件，在 shell 旁边的窗格里显示内容：代码用 `bat`，Markdown 用 `glow`，都没有时用 `less`。图片、PDF 等二进制文件在 macOS 上用快速查看打开，在其他系统上通过 `rex open` 交给默认程序打开。点另一个文件会替换预览，按 `q` 关闭。
+- **右键「打开方式」原生浮层菜单**：右键任意文件或文件夹（或按 `o`），调用 Rex 原生命令面板选择器，动态列出 Finder、本机已安装应用（如 Typora、Zed、浏览器等）、Quick Look、终端分屏预览（`bat` / `glow`）及复制/插入路径。
+- **单击选中、双击/空格智能打开**：单击文件仅选中；双击或按 `Space` / `Enter` 时，Markdown 默认用 Typora 打开，代码/文本默认用 Zed 打开，其他文件走系统默认程序（可通过环境变量自定义）。
 - **插入路径**：按 `i`，把选中项的路径打到 shell 的命令行上。
 - **自动打开、重启恢复**：配合 zsh 集成，每个新标签页或窗口都会自动带上侧栏，重启后也会自动恢复。
 - **自动清理**：关掉 shell 窗格时，它的侧栏也会跟着关掉。
@@ -40,6 +41,13 @@ pipx install rex-files
 [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"
 ```
 
+想让右键菜单使用 Rex 原生命令面板浮层（可选；未配置时会自动回退到内置弹窗菜单），把 Lua action 加到 `~/.config/rex/init.lua` 并重载配置：
+
+```sh
+rex-files init lua >> ~/.config/rex/init.lua
+rex config reload
+```
+
 升级：`uv tool upgrade rex-files`（或 `pipx upgrade rex-files`）。卸载：`uv tool uninstall rex-files`（或 `pipx uninstall rex-files`），再删掉 `~/.zshrc` 里的那一行。
 
 ## 用法
@@ -55,8 +63,10 @@ rex-files --help     # 查看所有命令和选项
 
 | 在目录树里 | |
 | --- | --- |
-| 点击文件夹，或按 <kbd>Enter</kbd> | 展开或折叠 |
-| 点击文件，或按 <kbd>Enter</kbd> | 预览（在预览窗格里按 <kbd>q</kbd> 关闭） |
+| 点击文件夹，或按 <kbd>Space</kbd> / <kbd>Enter</kbd> | 展开或折叠 |
+| 单击文件 | 选中文件 |
+| 双击文件，或按 <kbd>Space</kbd> / <kbd>Enter</kbd> | 用智能默认应用打开（Markdown 用 Typora，代码/文本用 Zed，其他走系统默认） |
+| 右键，或按 <kbd>o</kbd> | 弹出操作与「打开方式」菜单（Finder、各应用、Quick Look、终端分屏预览、复制路径） |
 | <kbd>i</kbd> | 把选中项的路径打到旁边 shell 的命令行上 |
 | <kbd>q</kbd> | 关闭目录树 |
 
@@ -66,6 +76,9 @@ rex-files --help     # 查看所有命令和选项
 | --- | --- | --- |
 | `REX_FILES_WIDTH` | `13` | 默认宽度，占分屏的百分比 |
 | `REX_FILES_SIDE` | `left` | 默认放在哪一边，`left` 或 `right` |
+| `REX_FILES_MD_APP` | `Typora` | 双击 / 空格打开 Markdown 时使用的 macOS 应用（设为空则走系统默认） |
+| `REX_FILES_CODE_APP` | `Zed` | 双击 / 空格打开代码/文本时使用的 macOS 应用（设为空则走系统默认） |
+| `REX_FILES_PREVIEW` | `auto` | 预览模式（`auto`、`quicklook` 或 `terminal`） |
 | `REX_FILES_AUTO` | `1` | 设为 `0` 时，zsh 集成不再自动打开和恢复侧栏 |
 
 ## 限制
