@@ -117,3 +117,19 @@ def test_current_block_needs_rex(monkeypatch):
     monkeypatch.delenv("REX_BLOCK", raising=False)
     with pytest.raises(rex.RexError):
         rex.current_block()
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ('{"id": "app:/Applications/Zed.app"}', ("app:/Applications/Zed.app", True)),
+        ('{"result": {"id": "reveal"}}', ("reveal", True)),
+        ('{"why": "cancelled"}', (None, True)),
+        ('{"why": "timeout"}', (None, True)),
+        ('{"why": "unsupported"}', (None, False)),
+        ('{"why": "failed"}', (None, False)),
+        ("not json", (None, False)),
+    ],
+)
+def test_parse_pick_response(raw, expected):
+    assert rex.parse_pick_response(raw) == expected

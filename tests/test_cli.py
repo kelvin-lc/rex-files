@@ -57,6 +57,13 @@ def test_init_zsh_prints_the_integration(capsys):
     assert "rex-files auto" in script
 
 
+def test_init_lua_prints_picker_action(capsys):
+    assert main(["init", "lua"]) == 0
+    script = capsys.readouterr().out
+    assert 'name = "rex_files_pick"' in script
+    assert "rex.ui.pick" in script
+
+
 def test_init_rejects_other_shells(capsys):
     assert main(["init", "fish"]) == 2
 
