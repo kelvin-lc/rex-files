@@ -18,7 +18,7 @@ classifiers = [
     "Topic :: Terminals",
     "Topic :: Utilities",
 ]
-dependencies = ["textual>=8"]
+dependencies = ["textual>=8.2.8"]
 
 [project.urls]
 Homepage = "https://github.com/kelvin-lc/rex-files"
