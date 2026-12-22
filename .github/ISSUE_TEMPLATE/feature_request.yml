@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest a new capability, shell integration, or UX improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or workflow
+      description: What workflow are you trying to improve in Rex?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How would you like rex-files to behave?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Screenshots, examples from other tools (e.g. Finder, VS Code), or edge cases.

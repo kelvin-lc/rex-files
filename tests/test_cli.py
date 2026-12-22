@@ -68,6 +68,20 @@ def test_init_rejects_other_shells(capsys):
     assert main(["init", "fish"]) == 2
 
 
+def test_doctor_command_outputs_json(monkeypatch, capsys):
+    from rex_files import doctor as doctor_mod
+
+    monkeypatch.setattr(
+        doctor_mod,
+        "run_checks",
+        lambda: [doctor_mod.Check(name="rex", status="ok", detail="Rex 1.0.1")],
+    )
+    assert main(["doctor", "--json"]) == 0
+    out = capsys.readouterr().out
+    assert '"ok": true' in out
+    assert '"name": "rex"' in out
+
+
 @pytest.mark.skipif(shutil.which("zsh") is None, reason="zsh is not installed")
 def test_zsh_integration_parses(tmp_path, capsys):
     main(["init", "zsh"])

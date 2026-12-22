@@ -1,31 +1,76 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/banner.svg" alt="rex-files：为 Rex 终端打造的实时文件树侧栏" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/kelvin-lc/rex-files/actions/workflows/ci.yml"><img src="https://github.com/kelvin-lc/rex-files/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://pypi.org/project/rex-files/"><img src="https://img.shields.io/pypi/v/rex-files.svg" alt="PyPI"></a>
+  <a href="https://pypi.org/project/rex-files/"><img src="https://img.shields.io/pypi/pyversions/rex-files.svg" alt="Python 3.10+"></a>
+  <a href="https://github.com/kelvin-lc/rex-files/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/kelvin-lc/rex-files/blob/main/README.md">English</a> · <strong>简体中文</strong>
+</p>
+
 # rex-files
 
-[English](https://github.com/kelvin-lc/rex-files/blob/main/README.md) | 简体中文
+**为 [Rex](https://www.superlogical.com/rex) 终端原生打造的实时文件树侧栏。**
+它停靠在 shell 旁边的窄窗格里，**实时跟随你的每一次 `cd`**；双击或按 <kbd>Space</kbd> 直接用
+**Typora / Zed** 等桌面应用打开文档和代码，右键呼出 **Rex 原生命令面板选择器**，自由选择
+Finder、本机已安装应用、Quick Look 与终端分屏预览。
 
-![rex-files 在 Rex 里的样子](https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/screenshot.png)
+> [!NOTE]
+> `rex-files` 是独立开源社区项目，与 Rex 的开发商 Superlogical 没有关联，也不受其官方背书。
 
-给 [Rex](https://www.superlogical.com/rex) 终端用的 Warp 风格目录树侧栏。它待在 shell 旁边的窄窗格里，**跟着你的 `cd` 走**。
+## 效果展示
 
-> rex-files 是独立项目，与 Rex 的开发商 Superlogical 没有关系。
+<table>
+  <tr>
+    <td width="50%">
+      <img src="https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/screenshot.png" alt="rex-files 侧栏在 Rex 中跟随 zsh 目录" width="100%">
+      <p align="center"><em>窄侧边栏实时跟随 shell 的 <code>cd</code> 切换目录</em></p>
+    </td>
+    <td width="50%">
+      <img src="https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/context-menu.jpg" alt="右键弹出 Rex 原生浮层菜单，选择 Finder、Typora、Zed 等应用" width="100%">
+      <p align="center"><em>右键呼出 Rex 原生选择器（<code>rex.ui.pick</code>）与动态 macOS 应用列表</em></p>
+    </td>
+  </tr>
+</table>
 
-## 功能
+## 平台支持与 Rex 兼容性
 
-- **跟随 shell**：旁边窗格每次 `cd`，目录树就换到新目录。原理是监听 Rex 为每个窗格发出的 `pwd_changed` 事件。
-- **原地展开**：点击文件夹就地展开或折叠，和 Warp、编辑器侧栏一样。
-- **右键「打开方式」原生浮层菜单**：右键任意文件或文件夹（或按 `o`），调用 Rex 原生命令面板选择器，动态列出 Finder、本机已安装应用（如 Typora、Zed、浏览器等）、Quick Look、终端分屏预览（`bat` / `glow`）及复制/插入路径。
-- **单击选中、双击/空格智能打开**：单击文件仅选中；双击或按 `Space` / `Enter` 时，Markdown 默认用 Typora 打开，代码/文本默认用 Zed 打开，其他文件走系统默认程序（可通过环境变量自定义）。
-- **插入路径**：按 `i`，把选中项的路径打到 shell 的命令行上。
-- **自动打开、重启恢复**：配合 zsh 集成，每个新标签页或窗口都会自动带上侧栏，重启后也会自动恢复。
-- **自动清理**：关掉 shell 窗格时，它的侧栏也会跟着关掉。
+- **macOS**：主力支持平台 — 基于 LaunchServices 动态发现本机应用、Finder 联动、Quick Look，
+  以及可自定义的智能默认打开（Markdown → `Typora`，代码/文本 → `Zed`）。
+- **Linux**：支持目录树、跟随 `cd`、终端分屏预览与 `rex open`。自动打开与重启恢复目前支持
+  zsh，欢迎贡献其他 shell 与 Linux 改进。
+- **Rex 兼容性**：已在 **Rex 1.0.1**（控制 API rev 31）验证。原生右键浮层选择器
+  `rex.ui.pick` 需 API rev 17 及以上，低版本会自动回退到内置弹窗菜单。
 
-## 依赖
+随时可运行 `rex-files doctor` 检查 Rex 连接、zsh 集成、Lua 浮层 action、默认应用与预览工具状态。
 
-- Rex 1.0 及以上，`rex` 命令在 `PATH` 里（Rex 窗格里默认就有）
-- [uv](https://docs.astral.sh/uv/)（自带 Python），或者 pipx 加上 Python 3.10 及以上
-- 可选：[`bat`](https://github.com/sharkdp/bat) 和 [`glow`](https://github.com/charmbracelet/glow)，预览效果更好（`brew install bat glow`）
-- 自动打开和重启恢复需要 zsh（目录树本身在任何 shell 里都能用）
+## 🚀 快速配置：直接粘贴给你的 Agent
 
-## 安装
+在 **Rex 终端窗格内**打开你的 Coding Agent（Claude Code、Codex、Antigravity 等），直接粘贴：
+
+```text
+帮我安装并配置 rex-files（https://github.com/kelvin-lc/rex-files）：
+
+1. 先检查前置条件：
+   - 当前运行在 Rex 窗格内（`rex whoami --json` 正常且 $REX_BLOCK 已设置）
+   - 已安装 `uv`（或 `pipx` + Python 3.10+）
+2. 运行 `uv tool install rex-files` 安装（若已安装则 `uv tool upgrade rex-files`）。
+3. 若 `~/.zshrc` 尚未包含 `rex-files init zsh`，追加：
+     [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"
+4. 若 `~/.config/rex/init.lua` 尚未定义 `rex_files_pick`，将 `rex-files init lua`
+   追加到 `~/.config/rex/init.lua` 并运行 `rex config reload`。
+5. 运行 `rex-files doctor` 并汇报完整检查结果。
+```
+
+<details>
+<summary><strong>手动安装、升级与卸载</strong></summary>
+
+### 安装
 
 ```sh
 uv tool install rex-files
@@ -33,78 +78,128 @@ uv tool install rex-files
 pipx install rex-files
 ```
 
-想用还没发版的最新代码，可以改成从 `git+https://github.com/kelvin-lc/rex-files` 安装。
+如需体验尚未发版的 `main` 分支最新代码，可从 `git+https://github.com/kelvin-lc/rex-files` 安装。
 
-想让每个新标签页自动打开侧栏、重启后自动恢复，在 `~/.zshrc` 里加上：
+在 `~/.zshrc` 中加入以下一行，让新标签页自动打开侧栏并在 Rex 重启后自动恢复：
 
 ```zsh
 [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"
 ```
 
-想让右键菜单使用 Rex 原生命令面板浮层（可选；未配置时会自动回退到内置弹窗菜单），把 Lua action 加到 `~/.config/rex/init.lua` 并重载配置：
+为右键菜单启用 Rex 原生浮层选择器（可选；未配置时自动降级为内置弹窗菜单）：
 
 ```sh
+mkdir -p ~/.config/rex
 rex-files init lua >> ~/.config/rex/init.lua
 rex config reload
 ```
 
-升级：`uv tool upgrade rex-files`（或 `pipx upgrade rex-files`）。卸载：`uv tool uninstall rex-files`（或 `pipx uninstall rex-files`），再删掉 `~/.zshrc` 里的那一行。
+运行自检确认配置就绪：
+
+```sh
+rex-files doctor
+```
+
+### 升级与卸载
+
+```sh
+uv tool upgrade rex-files      # 升级（或 pipx upgrade rex-files）
+uv tool uninstall rex-files    # 卸载（再移除 ~/.zshrc 与 init.lua 中的对应片段）
+```
+
+</details>
+
+## 核心功能
+
+- **实时跟随 `cd`**：订阅相邻 shell 窗格的 `pwd_changed` 事件流，目录切换时侧栏自动重定位。
+- **Rex 原生右键浮层菜单**：右键任意文件或文件夹（或按 <kbd>o</kbd>）呼出 Rex 原生命令面板
+  选择器（`rex.ui.pick`），彻底避免窄侧栏内弹窗文字被裁切；支持 Finder、动态发现的 macOS 应用、
+  Quick Look、终端分屏预览（`bat` / `glow`）及复制/插入路径。
+- **清晰克制的交互设计**：单击文件仅选中高亮；双击或按 <kbd>Space</kbd> / <kbd>Enter</kbd>
+  时，Markdown 默认用 **Typora** 打开，代码/文本默认用 **Zed** 打开，二进制文件走系统默认程序。
+- **一键插入路径**：按 <kbd>i</kbd> 将选中项的相对路径（自动做 shell 转义）直接输入到终端命令行。
+- **自动化的生命周期**：配合 zsh 集成，新建标签页自动带出、Rex 重启后自动恢复、关闭 shell 时自动清理。
 
 ## 用法
 
-在 Rex 窗格里运行：
+在任意 Rex 窗格中手动打开：
 
 ```sh
-rex-files            # 在左边打开，宽 13%
+rex-files            # 左侧打开，宽 13%
 rex-files 20         # 宽 20%
-rex-files 25 right   # 放在右边
-rex-files --help     # 查看所有命令和选项
+rex-files 25 right   # 右侧打开，宽 25%
+rex-files doctor     # 检查 Rex、zsh、Lua 选择器、应用与预览工具
+rex-files --help     # 查看所有命令与选项
 ```
 
-| 在目录树里 | |
+### 操作速查
+
+| 操作 | 行为 |
 | --- | --- |
-| 点击文件夹，或按 <kbd>Space</kbd> / <kbd>Enter</kbd> | 展开或折叠 |
+| 单击文件夹，或按 <kbd>Space</kbd> / <kbd>Enter</kbd> | 展开或折叠文件夹 |
 | 单击文件 | 选中文件 |
 | 双击文件，或按 <kbd>Space</kbd> / <kbd>Enter</kbd> | 用智能默认应用打开（Markdown 用 Typora，代码/文本用 Zed，其他走系统默认） |
-| 右键，或按 <kbd>o</kbd> | 弹出操作与「打开方式」菜单（Finder、各应用、Quick Look、终端分屏预览、复制路径） |
-| <kbd>i</kbd> | 把选中项的路径打到旁边 shell 的命令行上 |
-| <kbd>q</kbd> | 关闭目录树 |
+| 右键，或按 <kbd>o</kbd> | 弹出 Rex 原生「打开方式与常用操作」浮层菜单 |
+| <kbd>i</kbd> | 将选中项的相对路径输入到旁边 shell 命令行 |
+| <kbd>q</kbd> | 关闭目录树侧栏 |
 
-### 配置
+### 环境变量配置
 
 | 环境变量 | 默认值 | 作用 |
 | --- | --- | --- |
-| `REX_FILES_WIDTH` | `13` | 默认宽度，占分屏的百分比 |
-| `REX_FILES_SIDE` | `left` | 默认放在哪一边，`left` 或 `right` |
-| `REX_FILES_MD_APP` | `Typora` | 双击 / 空格打开 Markdown 时使用的 macOS 应用（设为空则走系统默认） |
-| `REX_FILES_CODE_APP` | `Zed` | 双击 / 空格打开代码/文本时使用的 macOS 应用（设为空则走系统默认） |
+| `REX_FILES_WIDTH` | `13` | 默认宽度，占分屏百分比（`1`–`90`） |
+| `REX_FILES_SIDE` | `left` | 默认位置（`left` 或 `right`） |
+| `REX_FILES_MD_APP` | `Typora` | 双击 / 空格打开 Markdown 使用的 macOS 应用（设为空则走系统默认） |
+| `REX_FILES_CODE_APP` | `Zed` | 双击 / 空格打开代码/文本使用的 macOS 应用（设为空则走系统默认） |
 | `REX_FILES_PREVIEW` | `auto` | 预览模式（`auto`、`quicklook` 或 `terminal`） |
-| `REX_FILES_AUTO` | `1` | 设为 `0` 时，zsh 集成不再自动打开和恢复侧栏 |
+| `REX_FILES_AUTO` | `1` | 设为 `0` 时关闭 zsh 自动打开与重启恢复 |
+
+### 环境自检（`rex-files doctor`）
+
+```text
+$ rex-files doctor
+rex-files 0.2.0 (darwin)
+  ✓ rex      Rex 1.0.1 (API rev 31)
+  ✓ pane     REX_BLOCK=block:...
+  ✓ zsh      configured in ~/.zshrc
+  ✓ picker   rex_files_pick loaded (native Rex command-palette menu)
+  ✓ apps     Markdown: Typora (/Applications/Typora.app); Code: Zed (/Applications/Zed.app)
+  ✓ preview  bat, glow, qlmanage
+```
+
+支持 `--json` 输出结构化 JSON，方便脚本或 AI Agent 自动验收。
+
+## 工作原理
+
+```text
+  Shell 窗格（anchor）                         files 窗格（Textual）
+  ┌──────────────────────────┐                ┌──────────────────────────┐
+  │ $ cd src/                │─ pwd_changed ─▶│ FileDirectoryTree        │
+  │                          │  (rex events)  │  • 单击        选中       │
+  │                          │◀─ rex send ────│  • i           插入路径   │
+  └──────────────────────────┘                │  • 双击 / 空格            │
+                                              │      └─▶ Typora / Zed    │
+                                              │  • 右键 / o              │
+                                              │      └─▶ rex.ui.pick     │
+                                              └──────────────────────────┘
+```
+
+- `rex-files` 通过 `rex split` 切出标记为 `files` 的窄窗格，再用 `session.resize_pane` 设定宽度。
+- 目录树订阅 `rex events -s <anchor> --json`，每次收到 `pwd_changed` 即切换根目录，原窗格关闭时自动退出。
+- 右键触发 `rex_files_pick` Lua action（`rex.ui.pick`），让菜单原生悬浮在 Rex 窗口上方而不受窄侧栏宽度裁切；未加载该 action 时自动降级为内置 Textual 弹窗。
+- Rex 重启后，zsh 集成检查恢复出来的窗格标签：`files` 执行 `exec rex-files resume` 重新跟随相邻 shell，残留的 `preview` 窗格自动关闭。
 
 ## 限制
 
-- 只在 macOS + Rex 1.0.1 上测试过。Linux 理论上可以用，但还没试过。
-- 只能单向跟随：在目录树里浏览不会改变 shell 的当前目录。
-- 自动打开和重启恢复目前只支持 zsh，欢迎贡献其他 shell 的支持。
-- zsh 集成会在每次启动 zsh 时向 Rex 查询窗格标签。在 Rex 里大约要几十毫秒，在 Rex 外不会运行。
-
-## 开发
-
-```sh
-git clone https://github.com/kelvin-lc/rex-files
-cd rex-files
-uv sync
-uv run pytest
-uv run ruff check . && uv run ruff format --check .
-uv tool install --editable .   # 在 Rex 里试用你的改动
-```
-
-实现原理见英文 README 的 [How it works](https://github.com/kelvin-lc/rex-files#how-it-works) 一节。
+- 目前为单向跟随：在目录树中浏览文件夹不会改变 shell 的当前工作目录。
+- 自动打开与重启恢复目前仅支持 zsh（目录树本身在任意 shell 下均可用）。
+- zsh 集成在每次新建 Rex 窗格时会查询一次窗格标签（耗时几十毫秒；在 Rex 外不执行）。
 
 ## 参与贡献
 
-欢迎提 issue 和 PR，尤其是其他 shell 和 Linux 的支持。
+模块架构、本地开发方式与测试命令见 [CONTRIBUTING.md](https://github.com/kelvin-lc/rex-files/blob/main/CONTRIBUTING.md)。欢迎提交 Issue 和 PR，尤其欢迎其他 shell 与 Linux 支持。
 
 ## 许可证
 
-[MIT](https://github.com/kelvin-lc/rex-files/blob/main/LICENSE)
+[MIT](https://github.com/kelvin-lc/rex-files/blob/main/LICENSE)。
+Rex 是 Superlogical 的产品，`rex-files` 为独立社区项目，与官方无关联。
