@@ -1,0 +1,34 @@
+name: Bug report
+description: Report broken behavior or a regression in rex-files
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a Rex pane and run `rex-files`
+        2. Right-click / double-click / press Space on ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `rex-files doctor`
+      description: Run `rex-files doctor` inside Rex and paste the output here.
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: OS, shell, and Rex version
+      placeholder: "macOS 15.x, zsh, Rex 1.0.1"
+    validations:
+      required: true

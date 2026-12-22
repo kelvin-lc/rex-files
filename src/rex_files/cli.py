@@ -29,6 +29,7 @@ other commands:
   rex-files init zsh   print the zsh integration, for ~/.zshrc:
                          [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"
   rex-files init lua   print the Rex Lua action for ~/.config/rex/init.lua
+  rex-files doctor     check Rex, shell/Lua integration, apps, and previewers
   rex-files auto       open the tree if this pane is alone in its window
   rex-files resume     turn a pane restored after a restart back into a tree
 
@@ -47,6 +48,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if command == "init":
             return init(args[1:])
+        if command == "doctor":
+            return doctor(args[1:])
         if command == "auto":
             return auto()
         if command == "resume":
@@ -146,6 +149,20 @@ def init(args: list[str]) -> int:
     script = resources.files("rex_files").joinpath(INIT_TARGETS[args[0]])
     sys.stdout.write(script.read_text(encoding="utf-8"))
     return 0
+
+
+def doctor(args: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="rex-files doctor",
+        description="Check Rex connectivity, shell/Lua integration, apps, and preview tools.",
+    )
+    parser.add_argument("--json", action="store_true", help="output checks as JSON")
+    options = parser.parse_args(args)
+    from rex_files.doctor import format_report, run_checks
+
+    checks = run_checks()
+    print(format_report(checks, as_json=options.json))
+    return 0 if all(c.status != "fail" for c in checks) else 1
 
 
 def auto() -> int:
