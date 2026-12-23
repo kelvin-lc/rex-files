@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-23
+
+### Changed
+
+- Localized all native right-click picker (`rex.ui.pick`) titles, subtitles, detail badges,
+  and filter placeholder text to English (`Open with ...`, `Reveal in Finder`, `Quick Look`,
+  `Terminal split preview`, `Insert path into shell`, `Copy relative/absolute path`).
+- Added an animated English live demo (`docs/demo.gif`) and refreshed `docs/screenshot.png`
+  and `docs/context-menu.jpg` in both READMEs.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
@@ -53,6 +63,7 @@ All notable changes to this project are documented here. The format follows
 - zsh integration (`rex-files init zsh`): opens a tree in each new tab or window and restores
   trees after a restart.
 
+[0.3.1]: https://github.com/kelvin-lc/rex-files/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/kelvin-lc/rex-files/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kelvin-lc/rex-files/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/kelvin-lc/rex-files/releases/tag/v0.1.0

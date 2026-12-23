@@ -169,7 +169,7 @@ rex-files --help     # 查看所有命令与选项
 
 ```text
 $ rex-files doctor
-rex-files 0.3.0 (darwin)
+rex-files 0.3.1 (darwin)
   ✓ rex      Rex 1.0.1 (API rev 31)
   ✓ pane     REX_BLOCK=block:...
   ✓ zsh      configured in ~/.zshrc
