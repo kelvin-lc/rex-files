@@ -27,6 +27,15 @@ Look, and terminal preview.
 
 ## Showcase
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/demo.gif" alt="rex-files demo: live cd tracking in Rex, inserting a path with i, and opening the native Rex command-palette picker" width="100%">
+  <br>
+  <em>Live <code>cd</code> sync → insert path with <kbd>i</kbd> → native Rex right-click picker (<code>rex.ui.pick</code>) with dynamic macOS apps</em>
+</p>
+
+<details>
+<summary><strong>Static screenshots</strong></summary>
+
 <table>
   <tr>
     <td width="50%">
@@ -34,11 +43,13 @@ Look, and terminal preview.
       <p align="center"><em>Narrow sidebar synced live with your shell's working directory</em></p>
     </td>
     <td width="50%">
-      <img src="https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/context-menu.jpg" alt="Right-click native Rex command-palette menu with Finder, Typora, Zed, and more" width="100%">
-      <p align="center"><em>Right-click native Rex picker (<code>rex.ui.pick</code>) with dynamic macOS apps</em></p>
+      <img src="https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/context-menu.jpg" alt="Right-click native Rex command-palette menu with Quick Look, Finder, Typora, Zed, and more" width="100%">
+      <p align="center"><em>Native Rex picker (<code>rex.ui.pick</code>) with dynamic macOS apps</em></p>
     </td>
   </tr>
 </table>
+
+</details>
 
 ## Platform support & Rex compatibility
 

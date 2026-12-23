@@ -25,6 +25,15 @@ Finder、本机已安装应用、Quick Look 与终端分屏预览。
 
 ## 效果展示
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/demo.gif" alt="rex-files 演示：实时跟随 cd、按 i 插入路径以及弹出 Rex 原生浮层选择器" width="100%">
+  <br>
+  <em>实时跟随 <code>cd</code> → 按 <kbd>i</kbd> 插入路径 → 呼出 Rex 原生浮层选择器（<code>rex.ui.pick</code>）与动态 macOS 应用列表</em>
+</p>
+
+<details>
+<summary><strong>静态截图</strong></summary>
+
 <table>
   <tr>
     <td width="50%">
@@ -32,11 +41,13 @@ Finder、本机已安装应用、Quick Look 与终端分屏预览。
       <p align="center"><em>窄侧边栏实时跟随 shell 的 <code>cd</code> 切换目录</em></p>
     </td>
     <td width="50%">
-      <img src="https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/context-menu.jpg" alt="右键弹出 Rex 原生浮层菜单，选择 Finder、Typora、Zed 等应用" width="100%">
-      <p align="center"><em>右键呼出 Rex 原生选择器（<code>rex.ui.pick</code>）与动态 macOS 应用列表</em></p>
+      <img src="https://raw.githubusercontent.com/kelvin-lc/rex-files/main/docs/context-menu.jpg" alt="右键弹出 Rex 原生浮层菜单，选择 Quick Look、Finder、Typora、Zed 等应用" width="100%">
+      <p align="center"><em>Rex 原生选择器（<code>rex.ui.pick</code>）与动态 macOS 应用列表</em></p>
     </td>
   </tr>
 </table>
+
+</details>
 
 ## 平台支持与 Rex 兼容性
 
