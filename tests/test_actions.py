@@ -54,7 +54,7 @@ def test_build_menu_items_for_file_on_macos():
     assert "preview_terminal" in ids
     assert ids[-3:] == ["insert_path", "copy_rel", "copy_abs"]
     typora_item = next(i for i in items if i["id"] == "app:/Applications/Typora.app")
-    assert typora_item["detail"] == "默认"
+    assert typora_item["detail"] == "Default"
 
 
 def test_build_menu_items_for_directory_on_macos():

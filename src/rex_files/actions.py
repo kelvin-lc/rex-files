@@ -306,7 +306,7 @@ def build_menu_items(
             items.append(
                 {
                     "id": "open_finder",
-                    "title": "在 Finder 中打开",
+                    "title": "Open in Finder",
                     "subtitle": "Finder",
                     "icon": "folder",
                 }
@@ -315,7 +315,7 @@ def build_menu_items(
             items.append(
                 {
                     "id": "open_default",
-                    "title": "在默认应用打开",
+                    "title": "Open with default app",
                     "subtitle": str(path),
                     "icon": "folder",
                 }
@@ -325,15 +325,15 @@ def build_menu_items(
             items.append(
                 {
                     "id": "quicklook",
-                    "title": "Quick Look 预览",
-                    "subtitle": "macOS 原生快速查看 (Esc 关闭)",
+                    "title": "Quick Look",
+                    "subtitle": "Native macOS preview (Esc to close)",
                     "icon": "document",
                 }
             )
             items.append(
                 {
                     "id": "reveal",
-                    "title": "在 Finder 中显示",
+                    "title": "Reveal in Finder",
                     "subtitle": "Finder",
                     "icon": "folder",
                 }
@@ -342,7 +342,7 @@ def build_menu_items(
             items.append(
                 {
                     "id": "open_default",
-                    "title": "用默认应用打开",
+                    "title": "Open with default app",
                     "subtitle": "rex open",
                     "icon": "star",
                 }
@@ -351,20 +351,20 @@ def build_menu_items(
     for app in apps:
         item: dict[str, str] = {
             "id": f"app:{app.path}",
-            "title": f"用 {app.name} 打开",
+            "title": f"Open with {app.name}",
             "subtitle": app.path,
             "icon": _app_icon(app),
         }
         if app.is_default:
-            item["detail"] = "默认"
+            item["detail"] = "Default"
         items.append(item)
 
     if not is_dir and not is_binary_file:
         items.append(
             {
                 "id": "preview_terminal",
-                "title": "终端分屏预览",
-                "subtitle": "在右侧分屏用 bat / glow 查看",
+                "title": "Terminal split preview",
+                "subtitle": "View in a right split with bat / glow",
                 "icon": "terminal",
             }
         )
@@ -372,7 +372,7 @@ def build_menu_items(
     items.append(
         {
             "id": "insert_path",
-            "title": "插入路径到终端",
+            "title": "Insert path into shell",
             "subtitle": rel,
             "icon": "terminal",
         }
@@ -380,7 +380,7 @@ def build_menu_items(
     items.append(
         {
             "id": "copy_rel",
-            "title": "复制相对路径",
+            "title": "Copy relative path",
             "subtitle": rel,
             "icon": "link",
         }
@@ -388,7 +388,7 @@ def build_menu_items(
     items.append(
         {
             "id": "copy_abs",
-            "title": "复制绝对路径",
+            "title": "Copy absolute path",
             "subtitle": str(path),
             "icon": "link",
         }

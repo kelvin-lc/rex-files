@@ -116,7 +116,7 @@ def pick(
     title: str,
     items: list[dict[str, str]],
     *,
-    placeholder: str = "搜索操作或应用…",
+    placeholder: str = "Filter actions or apps…",
     timeout: float = 300,
 ) -> tuple[str | None, bool]:
     """Show Rex's native command-palette picker via the `rex_files_pick` action."""

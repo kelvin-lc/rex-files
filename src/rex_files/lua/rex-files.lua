@@ -12,7 +12,7 @@ rex.action{
   run = function(ctx, args)
     local id, why = rex.ui.pick{
       title = args.title,
-      placeholder = args.placeholder or "选择操作或应用…",
+      placeholder = args.placeholder or "Filter actions or apps…",
       items = args.items,
     }
     return { id = id, why = why }

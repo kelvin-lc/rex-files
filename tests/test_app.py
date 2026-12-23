@@ -42,8 +42,8 @@ def test_right_click_requests_context_menu_without_selecting(tmp_path):
 def test_fallback_action_menu_screen_returns_selected_id():
     results: list[str | None] = []
     items = [
-        {"id": "reveal", "title": "在 Finder 中显示"},
-        {"id": "app:/Applications/Zed.app", "title": "用 Zed 打开"},
+        {"id": "reveal", "title": "Reveal in Finder"},
+        {"id": "app:/Applications/Zed.app", "title": "Open with Zed"},
     ]
 
     class Harness(App[None]):
