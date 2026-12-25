@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.2] - 2026-12-25
+
+### Added
+
+- `rex-files init bash` integration (`~/.bashrc`) for automatic sidebar open in new tabs,
+  session restore (`exec rex-files resume`), and leftover `preview` pane cleanup on Linux and
+  macOS bash shells.
+- Debian / Ubuntu `batcat` detection in terminal split previews and `rex-files doctor`.
+- OSC 52 clipboard copying (`App.copy_to_clipboard`) so remote Linux Rex Server users copy
+  paths straight into their connected Rex client's clipboard without a local display server.
+
+### Fixed
+
+- Follow `cd` automatically on default Linux shells (such as Ubuntu `bash`) that do not emit
+  OSC 7 by handling Rex's `process_changed` events (`foreground.cwd`) and falling back to
+  `block call process` in `block_pwd()`.
+- Prevent Linux clipboard helpers (`xclip` / `wl-copy` / `xsel`) from leaking errors into the
+  TUI screen when no display is active, and fall through cleanly across available clipboard
+  tools when one fails.
+- Close any open `preview` split pane automatically when the followed shell pane exits.
+- Detect `~/.bashrc` and show Linux-appropriate preview install hints in `rex-files doctor`.
+
 ## [0.3.1] - 2026-12-23
 
 ### Changed
@@ -63,6 +85,7 @@ All notable changes to this project are documented here. The format follows
 - zsh integration (`rex-files init zsh`): opens a tree in each new tab or window and restores
   trees after a restart.
 
+[0.3.2]: https://github.com/kelvin-lc/rex-files/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/kelvin-lc/rex-files/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/kelvin-lc/rex-files/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kelvin-lc/rex-files/compare/v0.1.0...v0.2.0

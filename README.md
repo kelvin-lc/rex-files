@@ -191,7 +191,7 @@ rex-files --help     # show all commands and options
 
 ```text
 $ rex-files doctor
-rex-files 0.3.1 (darwin)
+rex-files 0.3.2 (darwin)
   ✓ rex      Rex 1.0.1 (API rev 31)
   ✓ pane     REX_BLOCK=block:...
   ✓ zsh      configured in ~/.zshrc
