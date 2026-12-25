@@ -71,8 +71,9 @@ def preview_command(path: Path, which: Callable[[str], str | None] = shutil.whic
     """
     if path.suffix.lower() in MARKDOWN_SUFFIXES and which("glow"):
         return ["glow", "--pager", path.name]
-    if which("bat"):
-        return ["bat", "--paging=always", "--pager=less -R", path.name]
+    for bat in ("bat", "batcat"):
+        if which(bat):
+            return [bat, "--paging=always", "--pager=less -R", path.name]
     return ["less", "-R", path.name]
 
 

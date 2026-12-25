@@ -37,6 +37,13 @@ def _default_rex_run(*args: str) -> str:
     return rex.run(*args, check=True, timeout=5)
 
 
+def _file_contains(path: Path, needle: str) -> bool:
+    try:
+        return needle in path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+
 def run_checks(
     *,
     env: Mapping[str, str] | None = None,
@@ -96,30 +103,49 @@ def run_checks(
             )
         )
 
-    # 3. zsh auto-open & restore integration
-    zshrc = home / ".zshrc"
-    zsh_configured = False
-    try:
-        zsh_configured = "rex-files init zsh" in zshrc.read_text(encoding="utf-8")
-    except OSError:
-        zsh_configured = False
-    if zsh_configured:
-        auto_off = env.get("REX_FILES_AUTO") == "0"
-        detail = (
-            "configured in ~/.zshrc (disabled via REX_FILES_AUTO=0)"
-            if auto_off
-            else "configured in ~/.zshrc"
-        )
-        checks.append(Check(name="zsh", status="ok", detail=detail))
-    else:
-        checks.append(
-            Check(
-                name="zsh",
-                status="warn",
-                detail="not configured in ~/.zshrc (auto-open & restore inactive)",
-                hint='Add to ~/.zshrc: [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"',
+    # 3. Shell auto-open & restore integration (zsh / bash)
+    shell_name = Path(env.get("SHELL", "")).name
+    zsh_configured = _file_contains(home / ".zshrc", "rex-files init zsh")
+    bash_configured = _file_contains(home / ".bashrc", "rex-files init bash")
+    auto_off = env.get("REX_FILES_AUTO") == "0"
+    disabled_note = " (disabled via REX_FILES_AUTO=0)" if auto_off else ""
+
+    if shell_name == "bash":
+        if bash_configured:
+            checks.append(
+                Check(name="bash", status="ok", detail=f"configured in ~/.bashrc{disabled_note}")
             )
-        )
+        elif zsh_configured:
+            checks.append(
+                Check(name="zsh", status="ok", detail=f"configured in ~/.zshrc{disabled_note}")
+            )
+        else:
+            checks.append(
+                Check(
+                    name="bash",
+                    status="warn",
+                    detail="not configured in ~/.bashrc (auto-open & restore inactive)",
+                    hint='Add to ~/.bashrc: [[ -n $REX_BLOCK ]] && eval "$(rex-files init bash)"',
+                )
+            )
+    else:
+        if zsh_configured:
+            checks.append(
+                Check(name="zsh", status="ok", detail=f"configured in ~/.zshrc{disabled_note}")
+            )
+        elif bash_configured:
+            checks.append(
+                Check(name="bash", status="ok", detail=f"configured in ~/.bashrc{disabled_note}")
+            )
+        else:
+            checks.append(
+                Check(
+                    name="zsh",
+                    status="warn",
+                    detail="not configured in ~/.zshrc (auto-open & restore inactive)",
+                    hint='Add to ~/.zshrc: [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"',
+                )
+            )
 
     # 4. Native Rex picker action (`rex_files_pick`)
     picker_loaded = False
@@ -200,18 +226,32 @@ def run_checks(
         )
 
     # 6. Optional terminal previewers
-    previewers = [tool for tool in ("bat", "glow") if which(tool)]
+    previewers: list[str] = []
+    if which("bat"):
+        previewers.append("bat")
+    elif which("batcat"):
+        previewers.append("batcat")
+    if which("glow"):
+        previewers.append("glow")
     if platform == "darwin" and which("qlmanage"):
         previewers.append("qlmanage")
     if previewers:
         checks.append(Check(name="preview", status="ok", detail=", ".join(previewers)))
     else:
+        preview_hint = (
+            "Optional: `brew install bat glow` for richer terminal previews."
+            if platform == "darwin"
+            else (
+                "Optional: install `bat` (`batcat` on Debian/Ubuntu) or `glow` "
+                "for richer terminal previews."
+            )
+        )
         checks.append(
             Check(
                 name="preview",
                 status="warn",
                 detail="using less fallback (bat / glow not installed)",
-                hint="Optional: `brew install bat glow` for richer terminal previews.",
+                hint=preview_hint,
             )
         )
 

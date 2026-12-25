@@ -53,8 +53,9 @@ Finder、本机已安装应用、Quick Look 与终端分屏预览。
 
 - **macOS**：主力支持平台 — 基于 LaunchServices 动态发现本机应用、Finder 联动、Quick Look，
   以及可自定义的智能默认打开（Markdown → `Typora`，代码/文本 → `Zed`）。
-- **Linux**：支持目录树、跟随 `cd`、终端分屏预览与 `rex open`。自动打开与重启恢复目前支持
-  zsh，欢迎贡献其他 shell 与 Linux 改进。
+- **Linux**：支持目录树、实时跟随 `cd`（同时监听 `pwd_changed` 与 `process_changed`，默认
+  bash 无需额外配置 OSC 7 也能跟随）、终端分屏预览（`bat` / `batcat` / `glow` / `less`）、
+  OSC 52 远程剪贴板复制、`rex open`，以及 **zsh / bash** 自动打开与重启恢复。
 - **Rex 兼容性**：已在 **Rex 1.0.1**（控制 API rev 31）验证。原生右键浮层选择器
   `rex.ui.pick` 需 API rev 17 及以上，低版本会自动回退到内置弹窗菜单。
 
@@ -71,8 +72,9 @@ Finder、本机已安装应用、Quick Look 与终端分屏预览。
    - 当前运行在 Rex 窗格内（`rex whoami --json` 正常且 $REX_BLOCK 已设置）
    - 已安装 `uv`（或 `pipx` + Python 3.10+）
 2. 运行 `uv tool install rex-files` 安装（若已安装则 `uv tool upgrade rex-files`）。
-3. 若 `~/.zshrc` 尚未包含 `rex-files init zsh`，追加：
-     [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"
+3. 若当前 shell 尚未配置自动集成，按使用的 shell 追加：
+   - zsh（`~/.zshrc`）：`[[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"`
+   - bash（`~/.bashrc`）：`[[ -n $REX_BLOCK ]] && eval "$(rex-files init bash)"`
 4. 若 `~/.config/rex/init.lua` 尚未定义 `rex_files_pick`，将 `rex-files init lua`
    追加到 `~/.config/rex/init.lua` 并运行 `rex config reload`。
 5. 运行 `rex-files doctor` 并汇报完整检查结果。
@@ -91,10 +93,16 @@ pipx install rex-files
 
 如需体验尚未发版的 `main` 分支最新代码，可从 `git+https://github.com/kelvin-lc/rex-files` 安装。
 
-在 `~/.zshrc` 中加入以下一行，让新标签页自动打开侧栏并在 Rex 重启后自动恢复：
+在 shell 配置文件中加入以下一行，让新标签页自动打开侧栏并在 Rex 重启后自动恢复：
 
 ```zsh
+# ~/.zshrc（zsh）
 [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"
+```
+
+```bash
+# ~/.bashrc（bash）
+[[ -n $REX_BLOCK ]] && eval "$(rex-files init bash)"
 ```
 
 为右键菜单启用 Rex 原生浮层选择器（可选；未配置时自动降级为内置弹窗菜单）：
@@ -122,7 +130,7 @@ uv tool uninstall rex-files    # 卸载（再移除 ~/.zshrc 与 init.lua 中的
 
 ## 核心功能
 
-- **实时跟随 `cd`**：订阅相邻 shell 窗格的 `pwd_changed` 事件流，目录切换时侧栏自动重定位。
+- **实时跟随 `cd`**：订阅相邻 shell 窗格的 `pwd_changed` 与 `process_changed` 事件流，目录切换时侧栏自动重定位（即使 Linux 默认 bash 未配置 OSC 7 也能生效）。
 - **Rex 原生右键浮层菜单**：右键任意文件或文件夹（或按 <kbd>o</kbd>）呼出 Rex 原生命令面板
   选择器（`rex.ui.pick`），彻底避免窄侧栏内弹窗文字被裁切；支持 Finder、动态发现的 macOS 应用、
   Quick Look、终端分屏预览（`bat` / `glow`）及复制/插入路径。
@@ -203,7 +211,7 @@ rex-files 0.3.1 (darwin)
 ## 限制
 
 - 目前为单向跟随：在目录树中浏览文件夹不会改变 shell 的当前工作目录。
-- 自动打开与重启恢复目前仅支持 zsh（目录树本身在任意 shell 下均可用）。
+- 自动打开与重启恢复目前支持 zsh 和 bash（目录树本身在任意 shell 下均可用）。
 - zsh 集成在每次新建 Rex 窗格时会查询一次窗格标签（耗时几十毫秒；在 Rex 外不执行）。
 
 ## 参与贡献

@@ -57,6 +57,13 @@ def test_init_zsh_prints_the_integration(capsys):
     assert "rex-files auto" in script
 
 
+def test_init_bash_prints_the_integration(capsys):
+    assert main(["init", "bash"]) == 0
+    script = capsys.readouterr().out
+    assert "exec rex-files resume" in script
+    assert "rex-files auto" in script
+
+
 def test_init_lua_prints_picker_action(capsys):
     assert main(["init", "lua"]) == 0
     script = capsys.readouterr().out
@@ -88,3 +95,11 @@ def test_zsh_integration_parses(tmp_path, capsys):
     script = tmp_path / "rex-files.zsh"
     script.write_text(capsys.readouterr().out)
     subprocess.run(["zsh", "-n", str(script)], check=True)
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash is not installed")
+def test_bash_integration_parses(tmp_path, capsys):
+    main(["init", "bash"])
+    script = tmp_path / "rex-files.bash"
+    script.write_text(capsys.readouterr().out)
+    subprocess.run(["bash", "-n", str(script)], check=True)

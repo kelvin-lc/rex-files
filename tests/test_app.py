@@ -1,9 +1,11 @@
 import asyncio
+import json
 from pathlib import Path
 
 from textual.app import App, ComposeResult
 
-from rex_files.app import ActionMenuScreen, FileDirectoryTree
+from rex_files import rex
+from rex_files.app import ActionMenuScreen, FileDirectoryTree, FileTree
 
 
 def test_right_click_requests_context_menu_without_selecting(tmp_path):
@@ -148,3 +150,70 @@ def test_single_click_selects_and_double_click_opens_file(tmp_path):
 
     asyncio.run(run())
     assert selected == []
+
+
+def test_follow_handles_process_changed_and_closes_preview_on_anchor_exit(monkeypatch, tmp_path):
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    events_lines = [
+        json.dumps(
+            {
+                "payload": {
+                    "event": {
+                        "type": "block_event",
+                        "payload": {
+                            "block_id": "blk-anchor",
+                            "name": "process_changed",
+                            "payload": {"foreground": {"pid": 42, "name": "bash", "cwd": str(sub)}},
+                        },
+                    }
+                }
+            }
+        ).encode()
+        + b"\n",
+        json.dumps(
+            {
+                "payload": {
+                    "event": {
+                        "type": "block_closed",
+                        "payload": {"block_id": "blk-anchor"},
+                    }
+                }
+            }
+        ).encode()
+        + b"\n",
+    ]
+
+    class FakeProc:
+        def __init__(self) -> None:
+            self.returncode: int | None = None
+            self.stdout = self._iter_lines()
+
+        async def _iter_lines(self):
+            for line in events_lines:
+                await asyncio.sleep(0.05)
+                yield line
+
+        def terminate(self) -> None:
+            self.returncode = 0
+
+    async def fake_exec(*_args, **_kwargs):
+        return FakeProc()
+
+    closed_blocks: list[str] = []
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(rex, "close_block", closed_blocks.append)
+
+    observed_paths: list[Path] = []
+
+    async def run() -> None:
+        app = FileTree("blk-anchor", "sess-1", None, "left", tmp_path)
+        app.preview_block = "blk-preview"
+        async with app.run_test() as pilot:
+            await pilot.pause(0.08)
+            observed_paths.append(Path(app.query_one(FileDirectoryTree).path))
+            await pilot.pause(0.2)
+
+    asyncio.run(run())
+    assert observed_paths == [sub]
+    assert closed_blocks == ["blk-preview"]

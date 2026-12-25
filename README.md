@@ -56,9 +56,10 @@ Look, and terminal preview.
 - **macOS** is the primary supported platform — dynamic app discovery via LaunchServices, Finder
   integration, Quick Look, and configurable smart defaults (`Typora` for Markdown, `Zed` for
   code/text).
-- **Linux** supports the directory tree, `cd` tracking, terminal previews, and `rex open`. Shell
-  auto-open and session restore currently target zsh; contributions for other shells and Linux
-  enhancements are welcome.
+- **Linux** supports the directory tree, automatic `cd` tracking (via `pwd_changed` and
+  `process_changed`, so even plain bash works out of the box), terminal previews (`bat` /
+  `batcat` / `glow` / `less`), remote clipboard copy via OSC 52, `rex open`, and shell auto-open /
+  restore for both **zsh** and **bash**.
 - **Rex compatibility**: tested on **Rex 1.0.1** (control API rev 31). Native right-click picker
   (`rex.ui.pick`) requires API rev 17+; older servers automatically fall back to an in-app modal.
 
@@ -77,8 +78,9 @@ Set up rex-files (https://github.com/kelvin-lc/rex-files) for me.
    - Running inside a Rex pane (`rex whoami --json` works and $REX_BLOCK is set)
    - `uv` (or `pipx` + Python 3.10+) is installed
 2. Install with `uv tool install rex-files` (or upgrade with `uv tool upgrade rex-files`).
-3. If `~/.zshrc` does not already include `rex-files init zsh`, add:
-     [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"
+3. Add shell integration if not already configured:
+   - zsh (`~/.zshrc`): `[[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"`
+   - bash (`~/.bashrc`): `[[ -n $REX_BLOCK ]] && eval "$(rex-files init bash)"`
 4. If `~/.config/rex/init.lua` does not already define `rex_files_pick`, append
    `rex-files init lua` to `~/.config/rex/init.lua` and run `rex config reload`.
 5. Run `rex-files doctor` and report the full check results.
@@ -98,10 +100,16 @@ pipx install rex-files
 To try the unreleased `main` branch instead, install from
 `git+https://github.com/kelvin-lc/rex-files`.
 
-Enable automatic sidebar open in new tabs and layout restore after restarts in `~/.zshrc`:
+Enable automatic sidebar open in new tabs and layout restore after restarts:
 
 ```zsh
+# ~/.zshrc (zsh)
 [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"
+```
+
+```bash
+# ~/.bashrc (bash)
+[[ -n $REX_BLOCK ]] && eval "$(rex-files init bash)"
 ```
 
 Enable Rex's native floating picker for the right-click menu (optional; falls back to an in-app
@@ -130,8 +138,9 @@ uv tool uninstall rex-files    # uninstall (then remove the ~/.zshrc and init.lu
 
 ## Features
 
-- **Real-time `cd` tracking.** Subscribes to Rex's `pwd_changed` event stream for the adjacent
-  shell pane and re-roots the tree automatically.
+- **Real-time `cd` tracking.** Subscribes to Rex's `pwd_changed` and `process_changed` event stream
+  for the adjacent shell pane and re-roots the tree automatically — works even on default Linux
+  shells without OSC 7 configuration.
 - **Native Rex right-click menu.** Right-click any file or folder (or press <kbd>o</kbd>) to
   trigger Rex's floating command-palette picker (`rex.ui.pick`) — no cramped text clipping inside a
   narrow sidebar. Includes Finder, dynamically discovered macOS apps, Quick Look, terminal split
@@ -221,8 +230,8 @@ Pass `--json` for structured output in scripts or agent workflows.
 ## Limitations
 
 - Sync is one-way: browsing folders in the sidebar does not `cd` your shell.
-- Automatic open and restart restore currently support zsh only (the sidebar itself works with any
-  shell).
+- Automatic open and restart restore currently support zsh and bash (the sidebar itself works with
+  any shell).
 - The zsh hook queries Rex for the pane label on each new shell inside Rex (tens of milliseconds;
   no-op outside Rex).
 

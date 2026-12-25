@@ -13,6 +13,7 @@ DEFAULT_WIDTH = 13
 SIDES = ("left", "right")
 INIT_TARGETS = {
     "zsh": "shell/rex-files.zsh",
+    "bash": "shell/rex-files.bash",
     "lua": "lua/rex-files.lua",
 }
 
@@ -28,6 +29,8 @@ EPILOG = """\
 other commands:
   rex-files init zsh   print the zsh integration, for ~/.zshrc:
                          [[ -n $REX_BLOCK ]] && eval "$(rex-files init zsh)"
+  rex-files init bash  print the bash integration, for ~/.bashrc:
+                         [[ -n $REX_BLOCK ]] && eval "$(rex-files init bash)"
   rex-files init lua   print the Rex Lua action for ~/.config/rex/init.lua
   rex-files doctor     check Rex, shell/Lua integration, apps, and previewers
   rex-files auto       open the tree if this pane is alone in its window
@@ -39,7 +42,7 @@ environment:
   REX_FILES_PREVIEW    auto (default), quicklook, or terminal
   REX_FILES_MD_APP     app for Space on Markdown files (default Typora)
   REX_FILES_CODE_APP   app for Space on code/text files (default Zed)
-  REX_FILES_AUTO=0     turn off opening and restoring trees in the zsh integration"""
+  REX_FILES_AUTO=0     turn off opening and restoring trees in shell integration"""
 
 
 def main(argv: list[str] | None = None) -> int:

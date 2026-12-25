@@ -8,7 +8,7 @@ import shlex
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -396,23 +396,57 @@ def build_menu_items(
     return items
 
 
-def copy_to_clipboard(text: str, *, platform: str = sys.platform) -> bool:
-    """Copy TEXT to the system clipboard."""
+def copy_to_clipboard(
+    text: str,
+    *,
+    platform: str = sys.platform,
+    on_osc52: Callable[[str], None] | None = None,
+    env: Mapping[str, str] | None = None,
+) -> bool:
+    """Copy TEXT to the system or Rex client clipboard.
+
+    On macOS uses `pbcopy` (falling back to OSC 52 if unavailable). On Linux and
+    other non-macOS systems, emits OSC 52 via `on_osc52` so remote Rex clients
+    receive the copy even on headless servers, and also updates the local Wayland
+    or X11 clipboard when a display session is active.
+    """
+    env = os.environ if env is None else env
+    copied = False
     candidates: list[list[str]] = []
     if platform == "darwin":
         candidates.append(["pbcopy"])
     else:
-        candidates.extend(
-            [["wl-copy"], ["xclip", "-selection", "clipboard"], ["xsel", "--clipboard", "--input"]]
-        )
+        if on_osc52 is not None:
+            on_osc52(text)
+            copied = True
+        if env.get("WAYLAND_DISPLAY"):
+            candidates.append(["wl-copy"])
+        if env.get("DISPLAY"):
+            candidates.extend(
+                [
+                    ["xclip", "-selection", "clipboard"],
+                    ["xsel", "--clipboard", "--input"],
+                ]
+            )
     for cmd in candidates:
         if shutil.which(cmd[0]):
             try:
-                subprocess.run(cmd, input=text, text=True, check=True, timeout=3)
+                subprocess.run(
+                    cmd,
+                    input=text,
+                    text=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=True,
+                    timeout=3,
+                )
                 return True
             except (OSError, subprocess.SubprocessError):
-                return False
-    return False
+                continue
+    if not copied and on_osc52 is not None:
+        on_osc52(text)
+        return True
+    return copied
 
 
 def _spawn_detached(command: Sequence[str]) -> subprocess.Popen[bytes]:
@@ -432,6 +466,7 @@ def execute_action(
     *,
     on_terminal_preview: Callable[[Path], None] | None = None,
     on_quicklook: Callable[[Path], None] | None = None,
+    on_osc52: Callable[[str], None] | None = None,
     platform: str = sys.platform,
 ) -> None:
     """Run the action chosen from the context menu."""
@@ -469,8 +504,16 @@ def execute_action(
         rex.run("send", "-b", anchor, shlex.quote(shown) + " ", check=False)
         return
     if action_id == "copy_rel":
-        copy_to_clipboard(relative_display_path(path, root), platform=platform)
+        text = relative_display_path(path, root)
+        if on_osc52 is not None:
+            copy_to_clipboard(text, platform=platform, on_osc52=on_osc52)
+        else:
+            copy_to_clipboard(text, platform=platform)
         return
     if action_id == "copy_abs":
-        copy_to_clipboard(str(path), platform=platform)
+        text = str(path)
+        if on_osc52 is not None:
+            copy_to_clipboard(text, platform=platform, on_osc52=on_osc52)
+        else:
+            copy_to_clipboard(text, platform=platform)
         return

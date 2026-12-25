@@ -75,13 +75,59 @@ def pwd_to_path(pwd: str) -> Path:
     return Path(pwd)
 
 
-def block_pwd(block: str) -> Path | None:
-    """The directory the shell in BLOCK last reported, if it still exists."""
-    try:
-        path = pwd_to_path(json.loads(run("block", "call", "-b", block, "pwd", timeout=5))["pwd"])
-    except (RexError, ValueError, KeyError, TypeError):
+def extract_event_pwd(payload: dict[str, Any]) -> Path | None:
+    """Extract a working directory from a Rex block event payload.
+
+    Handles both `pwd_changed` (shell OSC 7/9/1337) and `process_changed`
+    (`foreground.cwd`, which Rex emits on Linux and macOS even when a shell does
+    not emit OSC 7).
+    """
+    name = payload.get("name")
+    inner = payload.get("payload")
+    if not isinstance(inner, dict):
         return None
-    return path if path.is_dir() else None
+    if name == "pwd_changed":
+        pwd = inner.get("pwd")
+        return pwd_to_path(pwd) if isinstance(pwd, str) and pwd else None
+    if name == "process_changed":
+        foreground = inner.get("foreground")
+        if isinstance(foreground, dict):
+            cwd = foreground.get("cwd")
+            if isinstance(cwd, str) and cwd:
+                return pwd_to_path(cwd)
+    return None
+
+
+def block_pwd(block: str) -> Path | None:
+    """The working directory of the shell in BLOCK, if it still exists.
+
+    Checks Rex's OSC-reported `pwd` first, then falls back to the foreground or
+    child process cwd (needed for shells like default Linux bash that do not
+    emit OSC 7).
+    """
+    try:
+        raw = json.loads(run("block", "call", "-b", block, "pwd", timeout=5))
+        pwd = raw.get("pwd") if isinstance(raw, dict) else None
+        if isinstance(pwd, str) and pwd:
+            path = pwd_to_path(pwd)
+            if path.is_dir():
+                return path
+    except (RexError, ValueError, KeyError, TypeError):
+        pass
+    try:
+        proc = json.loads(run("block", "call", "-b", block, "process", timeout=5))
+        if isinstance(proc, dict):
+            for key in ("foreground", "child"):
+                entry = proc.get(key)
+                if isinstance(entry, dict):
+                    cwd = entry.get("cwd")
+                    if isinstance(cwd, str) and cwd:
+                        path = pwd_to_path(cwd)
+                        if path.is_dir():
+                            return path
+    except (RexError, ValueError, KeyError, TypeError):
+        pass
+    return None
 
 
 def close_block(block: str) -> None:

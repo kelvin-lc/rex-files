@@ -156,3 +156,58 @@ def test_smart_open_command_uses_typora_for_md_and_zed_for_code(tmp_path):
         str(py),
     ]
     assert smart_open_command(md, platform="linux", resolve_app=resolve) == ["rex", "open", str(md)]
+
+
+def test_copy_to_clipboard_uses_osc52_on_headless_linux(monkeypatch):
+    osc52: list[str] = []
+    ran: list[list[str]] = []
+    monkeypatch.setattr(actions.shutil, "which", lambda cmd: f"/usr/bin/{cmd}")
+    monkeypatch.setattr(
+        actions.subprocess,
+        "run",
+        lambda cmd, **kw: ran.append(list(cmd)),
+    )
+
+    ok = actions.copy_to_clipboard("docs/a.md", platform="linux", on_osc52=osc52.append, env={})
+    assert ok is True
+    assert osc52 == ["docs/a.md"]
+    assert ran == []
+
+
+def test_copy_to_clipboard_falls_through_failed_linux_tools_with_devnull(monkeypatch):
+    calls: list[tuple[list[str], int | None, int | None]] = []
+
+    def fake_run(cmd, **kw):
+        calls.append((list(cmd), kw.get("stdout"), kw.get("stderr")))
+        if cmd[0] == "wl-copy":
+            raise actions.subprocess.CalledProcessError(1, cmd)
+        return MagicMock()
+
+    monkeypatch.setattr(actions.shutil, "which", lambda cmd: f"/usr/bin/{cmd}")
+    monkeypatch.setattr(actions.subprocess, "run", fake_run)
+
+    ok = actions.copy_to_clipboard(
+        "hello",
+        platform="linux",
+        env={"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"},
+    )
+    assert ok is True
+    assert [c[0][0] for c in calls] == ["wl-copy", "xclip"]
+    assert all(
+        stdout == actions.subprocess.DEVNULL and stderr == actions.subprocess.DEVNULL
+        for _, stdout, stderr in calls
+    )
+
+
+def test_execute_action_forwards_on_osc52(monkeypatch):
+    osc52: list[str] = []
+    monkeypatch.setattr(actions.shutil, "which", lambda _cmd: None)
+    execute_action(
+        "copy_rel",
+        Path("/repo/docs/a.md"),
+        Path("/repo"),
+        "blk1",
+        platform="linux",
+        on_osc52=osc52.append,
+    )
+    assert osc52 == ["docs/a.md"]

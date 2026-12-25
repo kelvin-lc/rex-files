@@ -72,3 +72,43 @@ def test_doctor_detects_unreloaded_init_lua(tmp_path):
     picker = next(c for c in checks if c.name == "picker")
     assert picker.status == "warn"
     assert picker.hint and "rex config reload" in picker.hint
+
+
+def test_doctor_supports_bash_and_batcat_on_linux(tmp_path):
+    (tmp_path / ".bashrc").write_text('[[ -n $REX_BLOCK ]] && eval "$(rex-files init bash)"\n')
+
+    def fake_rex(*args: str) -> str:
+        if args[:1] == ("whoami",):
+            return json.dumps({"rex_version": "1.0.1", "api_revision": 31})
+        if args[:1] == ("actions",):
+            return "rex_files_pick"
+        return ""
+
+    checks = run_checks(
+        env={"REX_BLOCK": "block:1", "SHELL": "/bin/bash"},
+        platform="linux",
+        home=tmp_path,
+        which=lambda name: f"/usr/bin/{name}" if name in {"rex", "batcat"} else None,
+        rex_run=fake_rex,
+        resolve_app=lambda _name: None,
+    )
+    by_name = {c.name: c for c in checks}
+    assert by_name["bash"].status == "ok"
+    assert "~/.bashrc" in by_name["bash"].detail
+    assert by_name["preview"].status == "ok"
+    assert by_name["preview"].detail == "batcat"
+
+
+def test_doctor_linux_hints_do_not_suggest_brew(tmp_path):
+    checks = run_checks(
+        env={"SHELL": "/bin/bash"},
+        platform="linux",
+        home=tmp_path,
+        which=lambda _name: None,
+        resolve_app=lambda _name: None,
+    )
+    by_name = {c.name: c for c in checks}
+    assert by_name["bash"].status == "warn"
+    assert "init bash" in (by_name["bash"].hint or "")
+    assert "brew" not in (by_name["preview"].hint or "")
+    assert "batcat" in (by_name["preview"].hint or "")

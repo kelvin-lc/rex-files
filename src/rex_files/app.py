@@ -226,6 +226,7 @@ class FileTree(App[None]):
             limit=16 * 1024 * 1024,  # some events, such as clipboard copies, are large
         )
         assert self.events.stdout
+        anchor_closed = False
         async for line in self.events.stdout:
             try:
                 event = json.loads(line)["payload"]["event"]
@@ -234,16 +235,16 @@ class FileTree(App[None]):
                 continue
             if not isinstance(payload, dict) or payload.get("block_id") != self.anchor:
                 continue
-            if event.get("type") == "block_closed":
+            if event.get("type") == "block_closed" or payload.get("name") == "child_exited":
+                anchor_closed = True
                 break
-            name = payload.get("name")
-            if name == "pwd_changed":
-                path = rex.pwd_to_path(payload["payload"]["pwd"])
+            path = rex.extract_event_pwd(payload)
+            if path is not None:
                 tree = self.query_one(FileDirectoryTree)
                 if path.is_dir() and path != Path(tree.path):
                     tree.path = path
-            elif name == "child_exited":
-                break
+        if anchor_closed:
+            await asyncio.to_thread(self._close_preview_block)
         self.exit()
 
     def on_directory_tree_file_selected(self, event: DirectoryTree.FileSelected) -> None:
@@ -265,6 +266,13 @@ class FileTree(App[None]):
             if self.quicklook_proc and self.quicklook_proc.poll() is None:
                 self.quicklook_proc.terminate()
             self.quicklook_proc = open_quicklook(path)
+
+    def _close_preview_block(self) -> None:
+        with self._preview_lock:
+            block = self.preview_block
+            self.preview_block = None
+        if block:
+            rex.close_block(block)
 
     def _open_terminal_preview(self, path: Path) -> None:
         with self._preview_lock:
@@ -306,6 +314,7 @@ class FileTree(App[None]):
             self.anchor,
             on_terminal_preview=self._open_terminal_preview,
             on_quicklook=self._open_quicklook,
+            on_osc52=lambda text: self.call_from_thread(self.copy_to_clipboard, text),
         )
 
     def _show_fallback_menu(self, path: Path, root: Path, items: list[dict[str, str]]) -> None:

@@ -39,6 +39,14 @@ def test_code_uses_bat_without_quitting_on_short_files():
     assert command[-1] == "main.py"
 
 
+def test_code_uses_batcat_on_debian_ubuntu():
+    command = preview_command(
+        Path("/d/main.py"),
+        lambda name: "/usr/bin/batcat" if name == "batcat" else None,
+    )
+    assert command == ["batcat", "--paging=always", "--pager=less -R", "main.py"]
+
+
 def test_falls_back_to_less():
     assert preview_command(Path("/d/README.md"), nothing) == ["less", "-R", "README.md"]
 
