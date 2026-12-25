@@ -152,6 +152,156 @@ def test_single_click_selects_and_double_click_opens_file(tmp_path):
     assert selected == []
 
 
+def test_single_click_expands_and_collapses_folders(tmp_path):
+    empty = tmp_path / "aaa_empty"
+    empty.mkdir()
+    skills = tmp_path / "skills"
+    skills.mkdir()
+    (skills / "bug-triage").mkdir()
+
+    class Harness(App[None]):
+        def compose(self) -> ComposeResult:
+            yield FileDirectoryTree(tmp_path)
+
+    async def run() -> None:
+        app = Harness()
+        async with app.run_test(size=(30, 20)) as pilot:
+            await pilot.pause(0.2)
+            tree = app.query_one(FileDirectoryTree)
+            tree.DOUBLE_CLICK_SECONDS = 0.08
+            empty_node = tree.get_node_at_line(1)
+            skills_node = tree.get_node_at_line(2)
+            assert empty_node is not None and not empty_node.is_expanded
+            assert skills_node is not None and not skills_node.is_expanded
+
+            # Single click on unloaded non-empty folder name expands it.
+            await pilot.click(FileDirectoryTree, offset=(8, 2), button=1)
+            await pilot.pause(0.15)
+            assert skills_node.is_expanded
+            assert tree.cursor_line == 2
+
+            # Single click again on expanded folder name collapses it.
+            await pilot.click(FileDirectoryTree, offset=(8, 2), button=1)
+            await pilot.pause(0.15)
+            assert not skills_node.is_expanded
+
+            # Single click on already-loaded collapsed folder icon re-expands it.
+            await pilot.click(FileDirectoryTree, offset=(5, 2), button=1)
+            await pilot.pause(0.15)
+            assert skills_node.is_expanded
+
+            # Single click on expanded folder icon collapses it.
+            await pilot.click(FileDirectoryTree, offset=(5, 2), button=1)
+            await pilot.pause(0.15)
+            assert not skills_node.is_expanded
+
+            # Single click on empty folder expands, then collapses.
+            await pilot.click(FileDirectoryTree, offset=(8, 1), button=1)
+            await pilot.pause(0.15)
+            assert empty_node.is_expanded
+            await pilot.click(FileDirectoryTree, offset=(8, 1), button=1)
+            await pilot.pause(0.15)
+            assert not empty_node.is_expanded
+
+    asyncio.run(run())
+
+
+def test_double_click_expands_and_collapses_folder_without_bouncing(tmp_path):
+    folder_a = tmp_path / "aaa_folder"
+    folder_a.mkdir()
+    (folder_a / "child.txt").write_text("a\n")
+    folder_b = tmp_path / "bbb_folder"
+    folder_b.mkdir()
+    (folder_b / "child.txt").write_text("b\n")
+
+    class Harness(App[None]):
+        def compose(self) -> ComposeResult:
+            yield FileDirectoryTree(tmp_path)
+
+    async def run() -> None:
+        app = Harness()
+        async with app.run_test(size=(30, 20)) as pilot:
+            await pilot.pause(0.2)
+            tree = app.query_one(FileDirectoryTree)
+            node_a = tree.get_node_at_line(1)
+            node_b = tree.get_node_at_line(2)
+            assert node_a is not None and not node_a.is_expanded
+            assert node_b is not None and not node_b.is_expanded
+
+            # Double-click collapsed unloaded folder expands it and stays expanded.
+            await pilot.click(FileDirectoryTree, offset=(8, 1), button=1, times=2)
+            await pilot.pause(0.15)
+            assert node_a.is_expanded
+
+            # Double-click expanded folder (with slight drift) collapses and stays collapsed.
+            await pilot.click(FileDirectoryTree, offset=(8, 1), button=1)
+            await pilot.pause(0.05)
+            await pilot.click(FileDirectoryTree, offset=(9, 1), button=1)
+            await pilot.pause(0.15)
+            assert not node_a.is_expanded
+
+            # Double-click already-loaded collapsed folder expands it and stays expanded.
+            await pilot.click(FileDirectoryTree, offset=(8, 1), button=1, times=2)
+            await pilot.pause(0.15)
+            assert node_a.is_expanded
+
+            # Double-click expanded folder with identical pointer position collapses it.
+            await pilot.click(FileDirectoryTree, offset=(8, 1), button=1, times=2)
+            await pilot.pause(0.15)
+            assert not node_a.is_expanded
+
+            # Rapid clicks on two DIFFERENT folders toggle both immediately.
+            await pilot.click(FileDirectoryTree, offset=(8, 1), button=1)
+            await pilot.pause(0.05)
+            # After aaa_folder expands with 1 child, bbb_folder moves to line 3.
+            await pilot.click(FileDirectoryTree, offset=(8, 3), button=1)
+            await pilot.pause(0.15)
+            assert node_a.is_expanded
+            assert node_b.is_expanded
+
+    asyncio.run(run())
+
+
+def test_double_click_collapsing_scrolled_folder_does_not_click_shifted_neighbor(tmp_path):
+    for i in range(12):
+        d = tmp_path / f"dir_{i:02d}"
+        d.mkdir()
+        (d / "item.txt").write_text("x\n")
+    target = tmp_path / "z_target"
+    target.mkdir()
+    for i in range(12):
+        (target / f"sub_{i:02d}").mkdir()
+
+    class Harness(App[None]):
+        def compose(self) -> ComposeResult:
+            yield FileDirectoryTree(tmp_path)
+
+    async def run() -> None:
+        app = Harness()
+        async with app.run_test(size=(30, 10)) as pilot:
+            await pilot.pause(0.2)
+            tree = app.query_one(FileDirectoryTree)
+            # Expand z_target (line 13) and scroll so z_target sits near top of viewport.
+            target_node = tree.get_node_at_line(13)
+            assert target_node is not None
+            target_node.expand()
+            await pilot.pause(0.2)
+            assert target_node.is_expanded
+
+            tree.scroll_to(0, 12, animate=False)
+            await pilot.pause(0.1)
+            # At scroll_y=12, line 13 (z_target) is at viewport y=1.
+            await pilot.click(FileDirectoryTree, offset=(8, 1), button=1, times=2)
+            await pilot.pause(0.15)
+            assert not target_node.is_expanded
+            # None of the upper sibling folders that scrolled under y=1 should have expanded.
+            for i in range(12):
+                sibling = tree.get_node_at_line(i + 1)
+                assert sibling is not None and not sibling.is_expanded
+
+    asyncio.run(run())
+
+
 def test_follow_handles_process_changed_and_closes_preview_on_anchor_exit(monkeypatch, tmp_path):
     sub = tmp_path / "sub"
     sub.mkdir()
