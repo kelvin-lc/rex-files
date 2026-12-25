@@ -15,7 +15,9 @@ from textual.app import App, ComposeResult
 from textual.message import Message
 from textual.screen import ModalScreen
 from textual.widgets import DirectoryTree, OptionList
+from textual.widgets.directory_tree import DirEntry
 from textual.widgets.option_list import Option
+from textual.widgets.tree import TreeNode
 
 from rex_files import rex
 from rex_files.actions import (
@@ -49,9 +51,11 @@ class FileDirectoryTree(DirectoryTree):
     def __init__(self, path: str | Path, *args, **kwargs) -> None:
         super().__init__(path, *args, **kwargs)
         self._last_file_click: tuple[Path, float] | None = None
+        self._last_folder_toggle: tuple[Path, float, tuple[int, int]] | None = None
 
     def action_toggle_node(self) -> None:
         """Expand/collapse folders on Space; open files with the smart default app."""
+        self._last_folder_toggle = None
         node = self.cursor_node
         if node is not None and node.data is not None:
             path = Path(node.data.path)
@@ -60,26 +64,30 @@ class FileDirectoryTree(DirectoryTree):
                 return
         super().action_toggle_node()
 
-    def _node_for_mouse_event(self, event: events.MouseEvent) -> tuple[int | None, Path | None]:
+    def _node_for_mouse_event(
+        self, event: events.MouseEvent
+    ) -> tuple[int | None, TreeNode[DirEntry] | None, Path | None]:
         line = event.style.meta.get("line")
         if not isinstance(line, int):
             line = event.y + int(self.scroll_y)
         node = self.get_node_at_line(line)
         if node is None or node.data is None:
-            return None, None
-        return line, Path(node.data.path)
+            return None, None, None
+        return line, node, Path(node.data.path)
 
     async def _on_mouse_down(self, event: events.MouseDown) -> None:
         if event.button == 3:
             event.stop()
             event.prevent_default()
             self._last_file_click = None
-            line, path = self._node_for_mouse_event(event)
+            self._last_folder_toggle = None
+            line, _node, path = self._node_for_mouse_event(event)
             if line is not None and path is not None:
                 self.cursor_line = line
                 self.post_message(self.ContextMenuRequested(path))
             return
-        await super()._on_mouse_down(event)
+        # Textual dispatches `_on_mouse_down` along the MRO automatically;
+        # calling `super()._on_mouse_down(event)` here would run it twice.
 
     async def _on_click(self, event: events.Click) -> None:
         if event.button == 3:
@@ -87,27 +95,53 @@ class FileDirectoryTree(DirectoryTree):
             event.prevent_default()
             return
         if event.button == 1:
-            line, path = self._node_for_mouse_event(event)
-            if line is not None and path is not None and path.is_file():
-                event.stop()
-                event.prevent_default()
-                self.cursor_line = line
-                now = time.monotonic()
-                is_double = (
-                    self._last_file_click is not None
-                    and self._last_file_click[0] == path
-                    and now - self._last_file_click[1] <= self.DOUBLE_CLICK_SECONDS
-                )
-                if is_double:
+            line, node, path = self._node_for_mouse_event(event)
+            now = time.monotonic()
+            screen_pos = (event.screen_x, event.screen_y)
+
+            # Absorb the second click of a rapid double-click on a folder so
+            # both single-click and double-click expand/collapse cleanly without
+            # bouncing back (including if collapsing shifts scroll_y under the pointer).
+            if self._last_folder_toggle is not None:
+                last_path, last_time, last_pos = self._last_folder_toggle
+                if now - last_time <= self.DOUBLE_CLICK_SECONDS and (
+                    (path is not None and path == last_path)
+                    or (event.chain >= 2 and screen_pos == last_pos)
+                ):
+                    event.stop()
+                    event.prevent_default()
+                    self._last_folder_toggle = None
                     self._last_file_click = None
-                    self.post_message(self.QuickOpenRequested(path))
-                elif event.chain <= 2:
-                    self._last_file_click = (path, now)
-                else:
+                    return
+
+            if line is not None and node is not None and path is not None:
+                if not node.allow_expand and path.is_file():
+                    event.stop()
+                    event.prevent_default()
+                    self._last_folder_toggle = None
+                    self.cursor_line = line
+                    is_double = (
+                        self._last_file_click is not None
+                        and self._last_file_click[0] == path
+                        and now - self._last_file_click[1] <= self.DOUBLE_CLICK_SECONDS
+                    )
+                    if is_double:
+                        self._last_file_click = None
+                        self.post_message(self.QuickOpenRequested(path))
+                    elif event.chain <= 2:
+                        self._last_file_click = (path, now)
+                    else:
+                        self._last_file_click = None
+                    return
+                if node.allow_expand and "line" in event.style.meta:
                     self._last_file_click = None
-                return
+                    self._last_folder_toggle = (path, now, screen_pos)
+                    return
+
             self._last_file_click = None
-        await super()._on_click(event)
+            self._last_folder_toggle = None
+        # Textual dispatches `_on_click` along the MRO automatically;
+        # calling `super()._on_click(event)` here would run `Tree._on_click` twice.
 
 
 class ActionMenuScreen(ModalScreen[str | None]):
