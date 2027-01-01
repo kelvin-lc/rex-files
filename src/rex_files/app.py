@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shlex
 import subprocess
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
@@ -23,14 +22,16 @@ from textual.widgets.tree import TreeNode, UnknownNodeID
 
 from rex_files import rex
 from rex_files.actions import (
+    ActionContext,
+    ActionError,
     build_menu_items,
     discover_apps,
     execute_action,
+    insert_path,
     open_smart_default,
-    relative_display_path,
 )
 from rex_files.follow import DirectoryTracker, is_dir, track
-from rex_files.preview import is_binary, open_quicklook, preview_command, should_use_quicklook
+from rex_files.preview import is_binary, open_quicklook, preview_command
 
 
 class FolderListing(NamedTuple):
@@ -383,7 +384,7 @@ class FileTree(App[None]):
         self.exit()
 
     def on_directory_tree_file_selected(self, event: DirectoryTree.FileSelected) -> None:
-        self.run_worker(lambda: open_smart_default(Path(event.path)), thread=True)
+        self._in_background(lambda: open_smart_default(Path(event.path)))
 
     def on_file_directory_tree_context_menu_requested(
         self, event: FileDirectoryTree.ContextMenuRequested
@@ -394,7 +395,18 @@ class FileTree(App[None]):
     def on_file_directory_tree_quick_open_requested(
         self, event: FileDirectoryTree.QuickOpenRequested
     ) -> None:
-        self.run_worker(lambda: open_smart_default(event.path), thread=True)
+        self._in_background(lambda: open_smart_default(event.path))
+
+    def _attempt(self, action: Callable[[], object]) -> None:
+        """In a worker thread: run ACTION and show its error if it fails."""
+        try:
+            action()
+        except (ActionError, rex.RexError, OSError) as e:
+            self.call_from_thread(self.notify, str(e), severity="error")
+
+    def _in_background(self, action: Callable[[], object]) -> None:
+        """Run ACTION, which may take a while, without blocking the tree."""
+        self.run_worker(lambda: self._attempt(action), thread=True)
 
     def _open_quicklook(self, path: Path) -> None:
         with self._preview_lock:
@@ -413,6 +425,7 @@ class FileTree(App[None]):
         with self._preview_lock:
             if self.preview_block:
                 rex.close_block(self.preview_block)
+                self.preview_block = None
             block = rex.run(
                 "split",
                 "-b",
@@ -428,22 +441,13 @@ class FileTree(App[None]):
                 "PAGER=less -R",
                 "--",
                 *preview_command(path),
-                check=False,
             ).strip()
             self.preview_block = block or None
-
-    @work(thread=True, exclusive=True, group="preview")
-    def preview(self, path: Path) -> None:
-        if should_use_quicklook(path):
-            self._open_quicklook(path)
-            return
-        self._open_terminal_preview(path)
 
     def _run_chosen_action(self, action_id: str | None, path: Path, root: Path) -> None:
         if not action_id:
             return
-        execute_action(
-            action_id,
+        context = ActionContext(
             path,
             root,
             self.anchor,
@@ -451,6 +455,7 @@ class FileTree(App[None]):
             on_quicklook=self._open_quicklook,
             on_osc52=lambda text: self.call_from_thread(self.copy_to_clipboard, text),
         )
+        self._attempt(lambda: execute_action(action_id, context))
 
     def _show_fallback_menu(self, path: Path, root: Path, items: list[dict[str, str]]) -> None:
         def on_dismiss(chosen: str | None) -> None:
@@ -492,8 +497,8 @@ class FileTree(App[None]):
         node = tree.cursor_node
         if node is None or node.data is None:
             return
-        shown = relative_display_path(Path(node.data.path), Path(tree.path))
-        rex.run("send", "-b", self.anchor, shlex.quote(shown) + " ", check=False)
+        path, root = Path(node.data.path), Path(tree.path)
+        self._in_background(lambda: insert_path(path, root, self.anchor))
 
     def on_unmount(self) -> None:
         if self.events and self.events.returncode is None:

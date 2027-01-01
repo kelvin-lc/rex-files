@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from rex_files import __version__
+from rex_files import __version__, rex
 from rex_files.cli import DEFAULT_WIDTH, main, parse_open_args
 
 
@@ -48,6 +48,41 @@ def test_open_outside_rex_fails_cleanly(monkeypatch, capsys):
     monkeypatch.delenv("REX_BLOCK", raising=False)
     assert main([]) == 1
     assert "inside a Rex pane" in capsys.readouterr().err
+
+
+def layout(*labels: str) -> dict:
+    """A window with these panes side by side; the first one is `block:me`."""
+    ids = ["block:me", "block:other"][: len(labels)]
+    leaves = [{"block_id": i} for i in ids]
+    tree = {"split": {"before": leaves[0], "after": leaves[1]}} if len(labels) > 1 else leaves[0]
+    blocks = [{"block_id": i, "label": label} for i, label in zip(ids, labels, strict=True)]
+    return {"windows": [{"layers": [{"layout": tree, "blocks": blocks}]}]}
+
+
+@pytest.mark.parametrize(
+    ("labels", "status", "renamed"),
+    [
+        (("files", "shell"), 0, [("block:me", "rex-files")]),
+        (("files",), 1, []),  # someone's own pane
+    ],
+)
+def test_adopt_relabels_only_a_tree(monkeypatch, labels, status, renamed):
+    calls = []
+    monkeypatch.setenv("REX_BLOCK", "block:me")
+    monkeypatch.setattr(rex, "session_id", lambda: "session:1")
+    monkeypatch.setattr(rex, "session_layout", lambda _session: layout(*labels))
+    monkeypatch.setattr(rex, "rename_block", lambda *args: calls.append(args))
+    assert main(["_adopt"]) == status
+    assert calls == renamed
+
+
+@pytest.mark.parametrize("shell", ["zsh", "bash"])
+def test_integration_uses_the_labels_of_the_app(shell, capsys):
+    main(["init", shell])
+    script = capsys.readouterr().out
+    for label in (rex.TREE_LABEL, rex.PREVIEW_LABEL, rex.OLD_TREE_LABEL):
+        assert f"""*'"{label}"'*)""" in script
+    assert f"""*'"{rex.OLD_PREVIEW_LABEL}"'*)""" not in script
 
 
 def test_init_zsh_prints_the_integration(capsys):

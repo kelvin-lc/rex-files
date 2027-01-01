@@ -498,3 +498,29 @@ def test_tree_syncs_by_itself(tmp_path, monkeypatch):
         assert "new.txt" in shown(tree)
 
     run_in_tree(tmp_path, check)
+
+
+def test_insert_path_reports_a_failure_instead_of_crashing(tmp_path, monkeypatch):
+    (tmp_path / "-rf").touch()
+    sent = []
+
+    def fake_run(*args, **_options):
+        if args[0] == "send":
+            sent.append(args)
+            raise rex.RexError("no such block")
+        return ""
+
+    monkeypatch.setattr(rex, "run", fake_run)
+    monkeypatch.setattr(FileTree, "follow", lambda self: None)
+
+    async def run() -> list[str]:
+        app = FileTree("blk-anchor", "sess-1", None, "left", DirectoryTracker(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause(0.1)
+            app.query_one(FileDirectoryTree).cursor_line = 1
+            await pilot.press("i")
+            await pilot.pause(0.1)
+            return [note.message for note in app._notifications]
+
+    assert asyncio.run(run()) == ["no such block"]
+    assert sent == [("send", "-b", "blk-anchor", "--", "./-rf ")]

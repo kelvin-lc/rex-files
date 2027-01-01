@@ -59,7 +59,7 @@ Finder、本机已安装应用、Quick Look 与终端分屏预览。
 - **Rex 兼容性**：已在 **Rex 1.0.1**（控制 API rev 31）验证。原生右键浮层选择器
   `rex.ui.pick` 需 API rev 17 及以上，低版本会自动回退到内置弹窗菜单。
 
-随时可运行 `rex-files doctor` 检查 Rex 连接、zsh 集成、Lua 浮层 action、默认应用与预览工具状态。
+随时可运行 `rex-files doctor` 检查 Rex 连接、shell 集成、Lua 浮层 action、默认应用与预览工具状态。
 
 ## 🚀 快速配置：直接粘贴给你的 Agent
 
@@ -123,7 +123,7 @@ rex-files doctor
 
 ```sh
 uv tool upgrade rex-files      # 升级（或 pipx upgrade rex-files）
-uv tool uninstall rex-files    # 卸载（再移除 ~/.zshrc 与 init.lua 中的对应片段）
+uv tool uninstall rex-files    # 卸载（再移除 shell 配置与 init.lua 中的对应片段）
 ```
 
 </details>
@@ -138,7 +138,7 @@ uv tool uninstall rex-files    # 卸载（再移除 ~/.zshrc 与 init.lua 中的
   时，Markdown 默认用 **Typora** 打开，代码/文本默认用 **Zed** 打开，二进制文件走系统默认程序。
 - **内容始终最新**：无论由谁增删文件，两秒内自动反映到目录树；已展开的文件夹、光标和滚动位置保持不变。
 - **一键插入路径**：按 <kbd>i</kbd> 将选中项的相对路径（自动做 shell 转义）直接输入到终端命令行。
-- **自动化的生命周期**：配合 zsh 集成，新建标签页自动带出、Rex 重启后自动恢复、关闭 shell 时自动清理。
+- **自动化的生命周期**：配合 shell 集成，新建标签页自动带出、Rex 重启后自动恢复、关闭 shell 时自动清理。
 
 ## 用法
 
@@ -148,7 +148,7 @@ uv tool uninstall rex-files    # 卸载（再移除 ~/.zshrc 与 init.lua 中的
 rex-files            # 左侧打开，宽 13%
 rex-files 20         # 宽 20%
 rex-files 25 right   # 右侧打开，宽 25%
-rex-files doctor     # 检查 Rex、zsh、Lua 选择器、应用与预览工具
+rex-files doctor     # 检查 Rex、shell 集成、Lua 选择器、应用与预览工具
 rex-files --help     # 查看所有命令与选项
 ```
 
@@ -172,8 +172,7 @@ rex-files --help     # 查看所有命令与选项
 | `REX_FILES_SIDE` | `left` | 默认位置（`left` 或 `right`） |
 | `REX_FILES_MD_APP` | `Typora` | 双击 / 空格打开 Markdown 使用的 macOS 应用（设为空则走系统默认） |
 | `REX_FILES_CODE_APP` | `Zed` | 双击 / 空格打开代码/文本使用的 macOS 应用（设为空则走系统默认） |
-| `REX_FILES_PREVIEW` | `auto` | 预览模式（`auto`、`quicklook` 或 `terminal`） |
-| `REX_FILES_AUTO` | `1` | 设为 `0` 时关闭 zsh 自动打开与重启恢复 |
+| `REX_FILES_AUTO` | `1` | 设为 `0` 时关闭 zsh 和 bash 的自动打开与重启恢复 |
 
 ### 环境自检（`rex-files doctor`）
 
@@ -205,16 +204,16 @@ rex-files 0.3.2 (darwin)
                                               └──────────────────────────┘
 ```
 
-- `rex-files` 通过 `rex split` 切出标记为 `files` 的窄窗格，再用 `session.resize_pane` 设定宽度。
+- `rex-files` 通过 `rex split` 切出标记为 `rex-files` 的窄窗格，再用 `session.resize_pane` 设定宽度。
 - 目录树订阅 `rex events -s <anchor> --json`，shell 切换目录时随之切换根目录，原窗格关闭时自动退出。以 shell 自己上报的目录（`pwd_changed`）为准，只有从不上报的 shell 才改用其进程的工作目录（`process_changed`）；在别处运行的命令、子 shell 和远程 shell 不会带走目录树。
 - 右键触发 `rex_files_pick` Lua action（`rex.ui.pick`），让菜单原生悬浮在 Rex 窗口上方而不受窄侧栏宽度裁切；未加载该 action 时自动降级为内置 Textual 弹窗。
-- Rex 重启后，zsh 集成检查恢复出来的窗格标签：`files` 执行 `exec rex-files resume` 重新跟随相邻 shell，残留的 `preview` 窗格自动关闭。
+- Rex 重启后，shell 集成检查恢复出来的窗格标签：`rex-files` 执行 `exec rex-files resume` 重新跟随相邻 shell，残留的 `rex-files-preview` 窗格自动关闭。
 
 ## 限制
 
 - 目前为单向跟随：在目录树中浏览文件夹不会改变 shell 的当前工作目录。
 - 自动打开与重启恢复目前支持 zsh 和 bash（目录树本身在任意 shell 下均可用）。
-- zsh 集成在每次新建 Rex 窗格时会查询一次窗格标签（耗时几十毫秒；在 Rex 外不执行）。
+- shell 集成在每次新建 Rex 窗格时会查询一次窗格标签（耗时几十毫秒；在 Rex 外不执行）。
 
 ## 参与贡献
 

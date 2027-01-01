@@ -19,8 +19,24 @@ All notable changes to this project are documented here. The format follows
 - A directory reported from another machine, as by a shell over ssh, no longer moves the tree to
   a local directory of the same name.
 - `i` and "Copy relative path" give a relative path below a symlinked directory too.
+- A pane you labelled `preview` yourself is no longer closed, and a lone one labelled `files` no
+  longer replaced, when its shell starts. Trees and previews now use the labels `rex-files` and
+  `rex-files-preview`; trees from earlier versions are relabelled after the next restart.
+- Safari is in the "Open with" menu even when it is not the default browser.
+- `i` no longer blocks the tree while Rex answers, and works for names that start with `-`, as
+  does the terminal preview.
+- An action that fails shows its error instead of failing silently or closing the tree.
 - A single click on a folder expands or collapses it once instead of twice, and a double-click
   no longer bounces it back (#11).
+
+### Changed
+
+- Requires Textual 8: a new major version may change what the tree builds on.
+
+### Removed
+
+- `REX_FILES_PREVIEW`. It has had no effect since 0.2.0, when a click stopped opening a preview;
+  the menu offers both Quick Look and the terminal preview.
 
 ## [0.3.2] - 2026-12-25
 

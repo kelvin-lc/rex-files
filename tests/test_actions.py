@@ -1,8 +1,12 @@
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
+
 from rex_files import actions
 from rex_files.actions import (
+    ActionContext,
+    ActionError,
     AppInfo,
     build_menu_items,
     execute_action,
@@ -33,6 +37,13 @@ def test_filter_and_rank_apps_cleans_and_prioritizes():
     assert names == ["Typora", "Zed", "Warp", "Notes"]
     assert ranked[0].is_default is True
     assert all(not a.is_default for a in ranked[1:])
+
+
+def test_safari_is_offered_from_where_macos_keeps_it():
+    safari = "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app"
+    chrome = "/Applications/Google Chrome.app"
+    ranked = filter_and_rank_apps([safari, chrome], default_app=chrome)
+    assert [(app.name, app.path) for app in ranked][1:] == [("Safari", safari)]
 
 
 def test_build_menu_items_for_file_on_macos():
@@ -70,48 +81,6 @@ def test_build_menu_items_for_directory_on_macos():
     assert "quicklook" not in ids
     assert "preview_terminal" not in ids
     assert "app:/Applications/Zed.app" in ids
-
-
-def test_execute_action_dispatches_open_commands(monkeypatch):
-    spawned: list[list[str]] = []
-    monkeypatch.setattr(actions, "_spawn_detached", lambda cmd: spawned.append(list(cmd)))
-    copied: list[str] = []
-    monkeypatch.setattr(
-        actions, "copy_to_clipboard", lambda text, platform="darwin": copied.append(text) or True
-    )
-    sent: list[tuple[str, ...]] = []
-    monkeypatch.setattr(actions.rex, "run", lambda *args, **kw: sent.append(args) or "")
-
-    root = Path("/repo")
-    target = root / "docs" / "a b.md"
-    ql_calls: list[Path] = []
-    term_calls: list[Path] = []
-
-    execute_action("reveal", target, root, "blk1", platform="darwin")
-    execute_action("open_finder", root / "docs", root, "blk1", platform="darwin")
-    execute_action("app:/Applications/Zed.app", target, root, "blk1", platform="darwin")
-    execute_action("quicklook", target, root, "blk1", on_quicklook=ql_calls.append)
-    execute_action("preview_terminal", target, root, "blk1", on_terminal_preview=term_calls.append)
-    execute_action("copy_rel", target, root, "blk1", platform="darwin")
-    execute_action("copy_abs", target, root, "blk1", platform="darwin")
-    execute_action("insert_path", target, root, "blk1", platform="darwin")
-
-    assert spawned == [
-        ["open", "-R", str(target)],
-        ["open", "-a", "Finder", str(root / "docs")],
-        ["open", "-a", "/Applications/Zed.app", str(target)],
-    ]
-    assert ql_calls == [target]
-    assert term_calls == [target]
-    assert copied == ["docs/a b.md", str(target)]
-    assert sent == [("send", "-b", "blk1", "'docs/a b.md' ")]
-
-
-def test_execute_action_app_non_macos_falls_back_to_rex_open(monkeypatch):
-    spawn = MagicMock()
-    monkeypatch.setattr(actions, "_spawn_detached", spawn)
-    execute_action("app:/usr/bin/zed", Path("/repo/a.md"), Path("/repo"), "blk1", platform="linux")
-    spawn.assert_called_once_with(["rex", "open", "/repo/a.md"])
 
 
 def test_smart_open_command_uses_typora_for_md_and_zed_for_code(tmp_path):
@@ -200,20 +169,6 @@ def test_copy_to_clipboard_falls_through_failed_linux_tools_with_devnull(monkeyp
     )
 
 
-def test_execute_action_forwards_on_osc52(monkeypatch):
-    osc52: list[str] = []
-    monkeypatch.setattr(actions.shutil, "which", lambda _cmd: None)
-    execute_action(
-        "copy_rel",
-        Path("/repo/docs/a.md"),
-        Path("/repo"),
-        "blk1",
-        platform="linux",
-        on_osc52=osc52.append,
-    )
-    assert osc52 == ["docs/a.md"]
-
-
 def test_relative_path_below_a_symlinked_root(tmp_path):
     real = tmp_path / "real"
     real.mkdir()
@@ -223,3 +178,130 @@ def test_relative_path_below_a_symlinked_root(tmp_path):
     assert relative_display_path(real.resolve() / "a.txt", link) == "a.txt"
     assert relative_display_path(link / "a.txt", link) == "a.txt"
     assert relative_display_path(Path("/elsewhere/a.txt"), link) == "/elsewhere/a.txt"
+
+
+@pytest.fixture
+def spawned(monkeypatch):
+    commands: list[list[str]] = []
+    monkeypatch.setattr(actions, "_spawn_detached", lambda command: commands.append(list(command)))
+    return commands
+
+
+@pytest.fixture
+def copied(monkeypatch):
+    texts: list[str] = []
+    monkeypatch.setattr(
+        actions, "copy_to_clipboard", lambda text, **_options: texts.append(text) or True
+    )
+    return texts
+
+
+@pytest.fixture
+def sent(monkeypatch):
+    commands: list[tuple[str, ...]] = []
+    monkeypatch.setattr(actions.rex, "run", lambda *args, **_options: commands.append(args) or "")
+    return commands
+
+
+def context(path: str = "/repo/docs/a b.md", **options) -> ActionContext:
+    return ActionContext(Path(path), Path("/repo"), "blk1", **{"platform": "darwin", **options})
+
+
+@pytest.mark.parametrize(
+    ("action", "platform", "command"),
+    [
+        ("reveal", "darwin", ["open", "-R"]),
+        ("open_finder", "darwin", ["open", "-a", "Finder"]),
+        ("app:/Applications/Zed.app", "darwin", ["open", "-a", "/Applications/Zed.app"]),
+        ("app:/usr/bin/zed", "linux", ["rex", "open"]),
+        ("open_default", "linux", ["rex", "open"]),
+    ],
+)
+def test_actions_that_open_something(spawned, action, platform, command):
+    execute_action(action, context(platform=platform))
+    assert spawned == [[*command, "/repo/docs/a b.md"]]
+
+
+def test_actions_that_the_app_carries_out():
+    quicklook, terminal = MagicMock(), MagicMock()
+    execute_action("quicklook", context(on_quicklook=quicklook))
+    execute_action("preview_terminal", context(on_terminal_preview=terminal))
+    quicklook.assert_called_once_with(Path("/repo/docs/a b.md"))
+    terminal.assert_called_once_with(Path("/repo/docs/a b.md"))
+
+
+def test_copy_actions(copied):
+    execute_action("copy_rel", context())
+    execute_action("copy_abs", context())
+    assert copied == ["docs/a b.md", "/repo/docs/a b.md"]
+
+
+def test_copy_reaches_the_terminal_over_osc52(monkeypatch):
+    osc52: list[str] = []
+    monkeypatch.setattr(actions.shutil, "which", lambda _cmd: None)
+    execute_action("copy_rel", context(platform="linux", on_osc52=osc52.append))
+    assert osc52 == ["docs/a b.md"]
+
+
+def test_copy_that_fails_says_so(monkeypatch):
+    monkeypatch.setattr(actions.shutil, "which", lambda _cmd: None)
+    with pytest.raises(ActionError, match="could not copy"):
+        execute_action("copy_rel", context())
+
+
+@pytest.mark.parametrize(
+    ("path", "typed"),
+    [("/repo/docs/a b.md", "'docs/a b.md' "), ("/repo/-rf", "./-rf "), ("/etc/x", "/etc/x ")],
+)
+def test_insert_path_types_it_as_one_argument(sent, path, typed):
+    execute_action("insert_path", context(path))
+    assert sent == [("send", "-b", "blk1", "--", typed)]
+
+
+@pytest.mark.parametrize("platform", ["darwin", "linux"])
+@pytest.mark.parametrize(("is_dir", "is_binary"), [(True, False), (False, False), (False, True)])
+def test_every_menu_item_can_be_run(spawned, copied, sent, platform, is_dir, is_binary):
+    done = MagicMock()
+    options = {"on_quicklook": done, "on_terminal_preview": done, "platform": platform}
+    items = build_menu_items(
+        Path("/repo/a"),
+        Path("/repo"),
+        apps=[AppInfo("Zed", "/Applications/Zed.app")],
+        is_dir=is_dir,
+        is_binary_file=is_binary,
+        platform=platform,
+    )
+    for item in items:
+        execute_action(item["id"], context("/repo/a", **options))
+    assert len(items) == len(spawned) + len(copied) + len(sent) + done.call_count
+
+
+def test_menu_for_binary_files_and_on_linux():
+    def ids(**kind) -> list[str]:
+        items = build_menu_items(Path("/repo/a"), Path("/repo"), apps=[], **kind)
+        return [item["id"] for item in items]
+
+    rest = ["insert_path", "copy_rel", "copy_abs"]
+    assert ids(is_dir=False, is_binary_file=True, platform="darwin") == [
+        "quicklook",
+        "reveal",
+        *rest,
+    ]
+    assert ids(is_dir=False, is_binary_file=False, platform="linux") == [
+        "open_default",
+        "preview_terminal",
+        *rest,
+    ]
+    assert ids(is_dir=True, is_binary_file=False, platform="linux") == ["open_default", *rest]
+
+
+def test_menu_shows_paths_with_braces_as_they_are():
+    items = build_menu_items(
+        Path("/repo/{path}.txt"), Path("/repo"), apps=[], is_dir=False, is_binary_file=True
+    )
+    assert {i["id"]: i["subtitle"] for i in items}["copy_rel"] == "{path}.txt"
+
+
+def test_unknown_action_is_an_error():
+    with pytest.raises(ActionError, match="unknown action"):
+        execute_action("nonsense", context())

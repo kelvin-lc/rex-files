@@ -39,7 +39,6 @@ other commands:
 environment:
   REX_FILES_WIDTH      default width in percent (default 13)
   REX_FILES_SIDE       default side, left or right (default left)
-  REX_FILES_PREVIEW    auto (default), quicklook, or terminal
   REX_FILES_MD_APP     app for Space on Markdown files (default Typora)
   REX_FILES_CODE_APP   app for Space on code/text files (default Zed)
   REX_FILES_AUTO=0     turn off opening and restoring trees in shell integration"""
@@ -57,6 +56,8 @@ def main(argv: list[str] | None = None) -> int:
             return auto()
         if command == "resume":
             return resume()
+        if command == "_adopt":
+            return adopt()
         if command == "_follow":
             return follow(args[1:])
         options = parse_open_args(args)
@@ -182,8 +183,8 @@ def resume() -> int:
     """Turn this pane, a restored tree pane, back into a tree beside its partner.
 
     After a restart Rex restores the layout and labels but starts a plain shell
-    in every pane; the zsh integration runs `exec rex-files resume` in a pane
-    labelled "files".
+    in every pane; the shell integration runs `exec rex-files resume` in a pane
+    with the label of a tree.
     """
     me = rex.current_block()
     session = rex.session_id()
@@ -196,6 +197,19 @@ def resume() -> int:
     from rex_files.app import run_tree
 
     run_tree(anchor, session, None, "left")  # keep the width Rex restored
+    return 0
+
+
+def adopt() -> int:
+    """Internal: give this pane, labelled as trees were up to 0.3.2, the label of today.
+
+    Fails if there is no pane to follow beside it: then it is not a tree, but a
+    pane that someone happened to call "files".
+    """
+    me = rex.current_block()
+    if rex.find_partner(rex.session_layout(rex.session_id()), me) is None:
+        return 1
+    rex.rename_block(me, rex.TREE_LABEL)
     return 0
 
 

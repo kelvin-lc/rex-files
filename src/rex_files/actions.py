@@ -104,6 +104,8 @@ def _is_clean_app_path(app_path: str, home: Path | None = None) -> bool:
         Path("/System/Applications"),
         Path("/System/Applications/Utilities"),
         Path("/System/Library/CoreServices"),
+        # Where macOS keeps Safari; /Applications/Safari.app only points to it.
+        Path("/System/Volumes/Preboot/Cryptexes/App/System/Applications"),
         user_apps,
     )
     return parent in allowed_parents
@@ -292,114 +294,6 @@ def relative_display_path(path: Path, root: Path) -> str:
     return str(path)
 
 
-def build_menu_items(
-    path: Path,
-    root: Path,
-    *,
-    apps: Sequence[AppInfo],
-    is_dir: bool,
-    is_binary_file: bool,
-    platform: str = sys.platform,
-) -> list[dict[str, str]]:
-    """Build Rex picker items (`rex.ui.pick`) for a file or directory."""
-    items: list[dict[str, str]] = []
-    rel = relative_display_path(path, root)
-
-    if is_dir:
-        if platform == "darwin":
-            items.append(
-                {
-                    "id": "open_finder",
-                    "title": "Open in Finder",
-                    "subtitle": "Finder",
-                    "icon": "folder",
-                }
-            )
-        else:
-            items.append(
-                {
-                    "id": "open_default",
-                    "title": "Open with default app",
-                    "subtitle": str(path),
-                    "icon": "folder",
-                }
-            )
-    else:
-        if platform == "darwin":
-            items.append(
-                {
-                    "id": "quicklook",
-                    "title": "Quick Look",
-                    "subtitle": "Native macOS preview (Esc to close)",
-                    "icon": "document",
-                }
-            )
-            items.append(
-                {
-                    "id": "reveal",
-                    "title": "Reveal in Finder",
-                    "subtitle": "Finder",
-                    "icon": "folder",
-                }
-            )
-        else:
-            items.append(
-                {
-                    "id": "open_default",
-                    "title": "Open with default app",
-                    "subtitle": "rex open",
-                    "icon": "star",
-                }
-            )
-
-    for app in apps:
-        item: dict[str, str] = {
-            "id": f"app:{app.path}",
-            "title": f"Open with {app.name}",
-            "subtitle": app.path,
-            "icon": _app_icon(app),
-        }
-        if app.is_default:
-            item["detail"] = "Default"
-        items.append(item)
-
-    if not is_dir and not is_binary_file:
-        items.append(
-            {
-                "id": "preview_terminal",
-                "title": "Terminal split preview",
-                "subtitle": "View in a right split with bat / glow",
-                "icon": "terminal",
-            }
-        )
-
-    items.append(
-        {
-            "id": "insert_path",
-            "title": "Insert path into shell",
-            "subtitle": rel,
-            "icon": "terminal",
-        }
-    )
-    items.append(
-        {
-            "id": "copy_rel",
-            "title": "Copy relative path",
-            "subtitle": rel,
-            "icon": "link",
-        }
-    )
-    items.append(
-        {
-            "id": "copy_abs",
-            "title": "Copy absolute path",
-            "subtitle": str(path),
-            "icon": "link",
-        }
-    )
-    return items
-
-
 def copy_to_clipboard(
     text: str,
     *,
@@ -462,62 +356,194 @@ def _spawn_detached(command: Sequence[str]) -> subprocess.Popen[bytes]:
     )
 
 
-def execute_action(
-    action_id: str,
+class ActionError(RuntimeError):
+    """A menu action could not be carried out."""
+
+
+@dataclass(frozen=True)
+class ActionContext:
+    """What a menu action works on, and how it reaches the app that runs it."""
+
+    path: Path
+    root: Path
+    anchor: str
+    platform: str = sys.platform
+    on_terminal_preview: Callable[[Path], None] | None = None
+    on_quicklook: Callable[[Path], None] | None = None
+    on_osc52: Callable[[str], None] | None = None
+
+
+def _quicklook(context: ActionContext) -> None:
+    (context.on_quicklook or open_quicklook)(context.path)
+
+
+def _terminal_preview(context: ActionContext) -> None:
+    if context.on_terminal_preview is not None:
+        context.on_terminal_preview(context.path)
+
+
+def insert_path(path: Path, root: Path, anchor: str) -> None:
+    """Type PATH, relative to ROOT, into the command line of the pane ANCHOR."""
+    shown = relative_display_path(path, root)
+    if shown.startswith("-"):
+        shown = f"./{shown}"  # or the command it is typed after would read options
+    rex.run("send", "-b", anchor, "--", shlex.quote(shown) + " ")
+
+
+def _copy(context: ActionContext, text: str) -> None:
+    if not copy_to_clipboard(text, platform=context.platform, on_osc52=context.on_osc52):
+        raise ActionError("could not copy: no clipboard tool worked")
+
+
+@dataclass(frozen=True)
+class MenuAction:
+    """A menu item: how it looks, when it is offered, and what it does.
+
+    SUBTITLE may refer to {path} and {relative}.
+    """
+
+    id: str
+    title: str
+    subtitle: str
+    icon: str
+    run: Callable[[ActionContext], object]
+    on_files: bool = True
+    on_binary_files: bool = True
+    on_folders: bool = True
+    on_macos: bool = True
+    on_others: bool = True
+
+    def applies(self, *, is_dir: bool, is_binary_file: bool, platform: str) -> bool:
+        on_kind = self.on_folders if is_dir else self.on_files
+        if is_binary_file and not is_dir:
+            on_kind = self.on_binary_files
+        return on_kind and (self.on_macos if platform == "darwin" else self.on_others)
+
+
+# The menu lists these, then the apps that can open the entry, then the rest.
+ACTIONS_BEFORE_APPS = (
+    MenuAction(
+        id="open_finder",
+        title="Open in Finder",
+        subtitle="Finder",
+        icon="folder",
+        run=lambda c: _spawn_detached(["open", "-a", "Finder", str(c.path)]),
+        on_files=False,
+        on_binary_files=False,
+        on_others=False,
+    ),
+    MenuAction(
+        id="quicklook",
+        title="Quick Look",
+        subtitle="Native macOS preview (Esc to close)",
+        icon="document",
+        run=_quicklook,
+        on_folders=False,
+        on_others=False,
+    ),
+    MenuAction(
+        id="reveal",
+        title="Reveal in Finder",
+        subtitle="Finder",
+        icon="folder",
+        run=lambda c: _spawn_detached(["open", "-R", str(c.path)]),
+        on_folders=False,
+        on_others=False,
+    ),
+    MenuAction(
+        id="open_default",
+        title="Open with default app",
+        subtitle="rex open",
+        icon="star",
+        run=lambda c: _spawn_detached(["rex", "open", str(c.path)]),
+        on_macos=False,
+    ),
+)
+ACTIONS_AFTER_APPS = (
+    MenuAction(
+        id="preview_terminal",
+        title="Terminal split preview",
+        subtitle="View in a right split with bat / glow",
+        icon="terminal",
+        run=_terminal_preview,
+        on_folders=False,
+        on_binary_files=False,
+    ),
+    MenuAction(
+        id="insert_path",
+        title="Insert path into shell",
+        subtitle="{relative}",
+        icon="terminal",
+        run=lambda c: insert_path(c.path, c.root, c.anchor),
+    ),
+    MenuAction(
+        id="copy_rel",
+        title="Copy relative path",
+        subtitle="{relative}",
+        icon="link",
+        run=lambda c: _copy(c, relative_display_path(c.path, c.root)),
+    ),
+    MenuAction(
+        id="copy_abs",
+        title="Copy absolute path",
+        subtitle="{path}",
+        icon="link",
+        run=lambda c: _copy(c, str(c.path)),
+    ),
+)
+ACTIONS = {action.id: action for action in ACTIONS_BEFORE_APPS + ACTIONS_AFTER_APPS}
+APP_PREFIX = "app:"  # an item that opens the entry with the app at the path after it
+
+
+def build_menu_items(
     path: Path,
     root: Path,
-    anchor: str,
     *,
-    on_terminal_preview: Callable[[Path], None] | None = None,
-    on_quicklook: Callable[[Path], None] | None = None,
-    on_osc52: Callable[[str], None] | None = None,
+    apps: Sequence[AppInfo],
+    is_dir: bool,
+    is_binary_file: bool,
     platform: str = sys.platform,
-) -> None:
-    """Run the action chosen from the context menu."""
-    if action_id == "quicklook":
-        if on_quicklook is not None:
-            on_quicklook(path)
-        else:
-            open_quicklook(path)
-        return
-    if action_id == "preview_terminal":
-        if on_terminal_preview is not None:
-            on_terminal_preview(path)
-        return
-    if action_id == "reveal" and platform == "darwin":
-        _spawn_detached(["open", "-R", str(path)])
-        return
-    if action_id == "open_finder" and platform == "darwin":
-        _spawn_detached(["open", "-a", "Finder", str(path)])
-        return
-    if action_id == "open_default":
-        if platform == "darwin":
-            _spawn_detached(["open", str(path)])
-        else:
-            _spawn_detached(["rex", "open", str(path)])
-        return
-    if action_id.startswith("app:"):
-        app_path = action_id[4:]
-        if platform == "darwin":
-            _spawn_detached(["open", "-a", app_path, str(path)])
-        else:
-            _spawn_detached(["rex", "open", str(path)])
-        return
-    if action_id == "insert_path":
-        shown = relative_display_path(path, root)
-        rex.run("send", "-b", anchor, shlex.quote(shown) + " ", check=False)
-        return
-    if action_id == "copy_rel":
-        text = relative_display_path(path, root)
-        if on_osc52 is not None:
-            copy_to_clipboard(text, platform=platform, on_osc52=on_osc52)
-        else:
-            copy_to_clipboard(text, platform=platform)
-        return
-    if action_id == "copy_abs":
-        text = str(path)
-        if on_osc52 is not None:
-            copy_to_clipboard(text, platform=platform, on_osc52=on_osc52)
-        else:
-            copy_to_clipboard(text, platform=platform)
-        return
+) -> list[dict[str, str]]:
+    """Build Rex picker items (`rex.ui.pick`) for a file or directory."""
+    relative = relative_display_path(path, root)
+
+    def offered(actions: Sequence[MenuAction]) -> list[dict[str, str]]:
+        return [
+            {
+                "id": action.id,
+                "title": action.title,
+                "subtitle": action.subtitle.format(path=path, relative=relative),
+                "icon": action.icon,
+            }
+            for action in actions
+            if action.applies(is_dir=is_dir, is_binary_file=is_binary_file, platform=platform)
+        ]
+
+    app_items = []
+    for app in apps:
+        item = {
+            "id": APP_PREFIX + app.path,
+            "title": f"Open with {app.name}",
+            "subtitle": app.path,
+            "icon": _app_icon(app),
+        }
+        if app.is_default:
+            item["detail"] = "Default"
+        app_items.append(item)
+    return offered(ACTIONS_BEFORE_APPS) + app_items + offered(ACTIONS_AFTER_APPS)
+
+
+def execute_action(action_id: str, context: ActionContext) -> None:
+    """Run the action chosen from the context menu.
+
+    Raises ActionError, RexError, or OSError if it fails.
+    """
+    if action_id.startswith(APP_PREFIX):
+        app = action_id.removeprefix(APP_PREFIX)
+        macos = context.platform == "darwin"
+        opener = ["open", "-a", app] if macos else ["rex", "open"]
+        _spawn_detached([*opener, str(context.path)])
+    elif action_id in ACTIONS:
+        ACTIONS[action_id].run(context)
+    else:
+        raise ActionError(f"unknown action: {action_id}")

@@ -1,6 +1,9 @@
 import pytest
 
 from rex_files import rex
+from rex_files.rex import OLD_PREVIEW_LABEL, OLD_TREE_LABEL
+from rex_files.rex import PREVIEW_LABEL as PREVIEW
+from rex_files.rex import TREE_LABEL as TREE
 
 
 def block(block_id: str, label: str) -> dict:
@@ -21,14 +24,14 @@ def leaf(block_id: str) -> dict:
 
 def test_partner_is_the_pane_beside_the_tree():
     layout = {
-        "windows": [window(split(leaf("t"), leaf("s")), block("t", "files"), block("s", "shell"))]
+        "windows": [window(split(leaf("t"), leaf("s")), block("t", TREE), block("s", "shell"))]
     }
     assert rex.find_partner(layout, "t") == "s"
 
 
 def test_partner_when_the_tree_is_on_the_right():
     layout = {
-        "windows": [window(split(leaf("s"), leaf("t")), block("t", "files"), block("s", "shell"))]
+        "windows": [window(split(leaf("s"), leaf("t")), block("t", TREE), block("s", "shell"))]
     }
     assert rex.find_partner(layout, "t") == "s"
 
@@ -38,8 +41,8 @@ def test_partner_skips_preview_panes_in_a_nested_split():
         "windows": [
             window(
                 split(leaf("t"), split(leaf("p"), leaf("s"))),
-                block("t", "files"),
-                block("p", "preview"),
+                block("t", TREE),
+                block("p", PREVIEW),
                 block("s", "shell"),
             )
         ]
@@ -47,25 +50,35 @@ def test_partner_skips_preview_panes_in_a_nested_split():
     assert rex.find_partner(layout, "t") == "s"
 
 
+def test_partner_beside_panes_with_the_old_labels():
+    def partner(label: str, *others: dict) -> str | None:
+        rest = leaf("a") if len(others) == 1 else split(leaf("a"), leaf("b"))
+        panes = window(split(leaf("t"), rest), block("t", label), *others)
+        return rex.find_partner({"windows": [panes]}, "t")
+
+    old_preview, shell = block("a", OLD_PREVIEW_LABEL), block("b", "shell")
+    assert partner(OLD_TREE_LABEL, old_preview, shell) == "b"
+    assert partner(TREE, old_preview) == "a"  # a pane someone called "preview"
+    assert partner(TREE, block("a", OLD_TREE_LABEL)) is None
+
+
 def test_partner_found_in_a_later_window():
     layout = {
         "windows": [
             window(leaf("a"), block("a", "shell")),
-            window(split(leaf("t"), leaf("s")), block("t", "files"), block("s", "shell")),
+            window(split(leaf("t"), leaf("s")), block("t", TREE), block("s", "shell")),
         ]
     }
     assert rex.find_partner(layout, "t") == "s"
 
 
 def test_no_partner_for_a_tree_alone_in_its_window():
-    layout = {"windows": [window(leaf("t"), block("t", "files"))]}
+    layout = {"windows": [window(leaf("t"), block("t", TREE))]}
     assert rex.find_partner(layout, "t") is None
 
 
 def test_no_partner_when_only_other_trees_remain():
-    layout = {
-        "windows": [window(split(leaf("t"), leaf("u")), block("t", "files"), block("u", "files"))]
-    }
+    layout = {"windows": [window(split(leaf("t"), leaf("u")), block("t", TREE), block("u", TREE))]}
     assert rex.find_partner(layout, "t") is None
 
 
@@ -73,7 +86,7 @@ def test_window_block_count():
     layout = {
         "windows": [
             window(leaf("a"), block("a", "shell")),
-            window(split(leaf("t"), leaf("s")), block("t", "files"), block("s", "shell")),
+            window(split(leaf("t"), leaf("s")), block("t", TREE), block("s", "shell")),
         ]
     }
     assert rex.window_block_count(layout, "a") == 1

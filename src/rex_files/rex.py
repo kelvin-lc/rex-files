@@ -12,9 +12,11 @@ import subprocess
 from collections.abc import Iterator
 from typing import Any
 
-TREE_LABEL = "files"
-PREVIEW_LABEL = "preview"
-OWN_LABELS = frozenset({TREE_LABEL, PREVIEW_LABEL})
+TREE_LABEL = "rex-files"
+PREVIEW_LABEL = "rex-files-preview"
+# Labels up to 0.3.2. People use these names for panes of their own as well.
+OLD_TREE_LABEL = "files"
+OLD_PREVIEW_LABEL = "preview"
 PICK_ACTION = "rex_files_pick"
 
 Layout = dict[str, Any]
@@ -73,6 +75,10 @@ def block_call(block: str, method: str) -> dict[str, Any]:
 
 def close_block(block: str) -> None:
     run("block", "close", block, check=False)
+
+
+def rename_block(block: str, label: str) -> None:
+    run("block", "rename", block, label)
 
 
 def parse_pick_response(output: str) -> tuple[str | None, bool]:
@@ -169,6 +175,12 @@ def find_partner(layout: Layout, block: str) -> str | None:
     """
     labels = block_labels(layout)
 
+    def first_shell(blocks: Iterator[str]) -> str | None:
+        ours = (TREE_LABEL, OLD_TREE_LABEL, PREVIEW_LABEL)
+        shells = [b for b in blocks if labels.get(b) not in ours]
+        # A pane called "preview" may be an old preview or not: take another if there is one.
+        return min(shells, key=lambda b: labels.get(b) == OLD_PREVIEW_LABEL, default=None)
+
     def search(node: dict[str, Any]) -> str | None:
         split = node.get("split")
         if not split:
@@ -176,7 +188,7 @@ def find_partner(layout: Layout, block: str) -> str | None:
         before, after = split["before"], split["after"]
         for mine, other in ((before, after), (after, before)):
             if mine.get("block_id") == block:
-                return next((b for b in _leaves(other) if labels.get(b) not in OWN_LABELS), None)
+                return first_shell(_leaves(other))
         return search(before) or search(after)
 
     for _, layer in _layers(layout):

@@ -63,7 +63,7 @@ Look, and terminal preview.
 - **Rex compatibility**: tested on **Rex 1.0.1** (control API rev 31). Native right-click picker
   (`rex.ui.pick`) requires API rev 17+; older servers automatically fall back to an in-app modal.
 
-Run `rex-files doctor` at any time to inspect your Rex server, zsh hook, Lua picker action,
+Run `rex-files doctor` at any time to inspect your Rex server, shell hook, Lua picker action,
 configured apps, and previewers.
 
 ## 🚀 Set it up: paste this to your agent
@@ -131,7 +131,7 @@ rex-files doctor
 
 ```sh
 uv tool upgrade rex-files      # upgrade (or pipx upgrade rex-files)
-uv tool uninstall rex-files    # uninstall (then remove the ~/.zshrc and init.lua snippets)
+uv tool uninstall rex-files    # uninstall (then remove the shell rc and init.lua snippets)
 ```
 
 </details>
@@ -153,7 +153,7 @@ uv tool uninstall rex-files    # uninstall (then remove the ~/.zshrc and init.lu
 - **Zero-friction path insertion.** Press <kbd>i</kbd> to type the shell-quoted relative path
   directly onto your terminal's command line.
 - **Automatic lifecycle.** Opens automatically in new tabs, restores cleanly after Rex restarts
-  (via zsh integration), and closes itself when its paired shell pane exits.
+  (via shell integration), and closes itself when its paired shell pane exits.
 
 ## Usage
 
@@ -163,7 +163,7 @@ Open manually inside any Rex pane:
 rex-files            # open on the left, 13% wide
 rex-files 20         # 20% wide
 rex-files 25 right   # on the right
-rex-files doctor     # check Rex, zsh, Lua picker, apps, and previewers
+rex-files doctor     # check Rex, shell hook, Lua picker, apps, and previewers
 rex-files --help     # show all commands and options
 ```
 
@@ -187,8 +187,7 @@ rex-files --help     # show all commands and options
 | `REX_FILES_SIDE` | `left` | Default side (`left` or `right`) |
 | `REX_FILES_MD_APP` | `Typora` | macOS app for double-click / <kbd>Space</kbd> on Markdown (empty = system default) |
 | `REX_FILES_CODE_APP` | `Zed` | macOS app for double-click / <kbd>Space</kbd> on code/text (empty = system default) |
-| `REX_FILES_PREVIEW` | `auto` | Preview mode (`auto`, `quicklook`, or `terminal`) |
-| `REX_FILES_AUTO` | `1` | Set to `0` to disable automatic open and restore in zsh |
+| `REX_FILES_AUTO` | `1` | Set to `0` to disable automatic open and restore in zsh and bash |
 
 ### Diagnostics
 
@@ -220,7 +219,7 @@ Pass `--json` for structured output in scripts or agent workflows.
                                               └──────────────────────────┘
 ```
 
-- `rex-files` creates a split via `rex split`, labels the pane `files`, and sets its width with
+- `rex-files` creates a split via `rex split`, labels the pane `rex-files`, and sets its width with
   `session.resize_pane`.
 - The tree streams `rex events -s <anchor> --json`, re-rooting when the shell changes
   directory and exiting cleanly when the paired pane closes. What the shell reports (`pwd_changed`)
@@ -229,15 +228,16 @@ Pass `--json` for structured output in scripts or agent workflows.
 - Right-click invokes the `rex_files_pick` Lua action (`rex.ui.pick`) so the action menu floats
   natively over the Rex window instead of clipping inside a narrow column; when unavailable, it
   falls back automatically to a Textual modal screen.
-- After a Rex restart, the zsh hook checks the restored pane's label: `files` runs
-  `exec rex-files resume` to reattach beside its partner pane, and leftover `preview` panes close.
+- After a Rex restart, the shell hook checks the restored pane's label: `rex-files` runs
+  `exec rex-files resume` to reattach beside its partner pane, and leftover `rex-files-preview`
+  panes close.
 
 ## Limitations
 
 - Sync is one-way: browsing folders in the sidebar does not `cd` your shell.
 - Automatic open and restart restore currently support zsh and bash (the sidebar itself works with
   any shell).
-- The zsh hook queries Rex for the pane label on each new shell inside Rex (tens of milliseconds;
+- The shell hook queries Rex for the pane label on each new shell inside Rex (tens of milliseconds;
   no-op outside Rex).
 
 ## Contributing

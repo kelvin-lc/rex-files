@@ -34,19 +34,19 @@ src/rex_files/
 ├── cli.py              CLI entrypoint (`rex-files`, `init`, `doctor`, `auto`, `resume`)
 ├── app.py              Textual UI (`FileDirectoryTree`, `FileTree`, `ActionMenuScreen`)
 ├── follow.py           Which directory the followed shell is in, worked out from Rex events
-├── actions.py          macOS app discovery (NSWorkspace), menu builder, smart default open
-├── preview.py          Binary detection, Quick Look heuristic, terminal pager command selection
+├── actions.py          macOS app discovery (NSWorkspace), menu actions, smart default open
+├── preview.py          Binary detection, Quick Look, terminal pager command selection
 ├── doctor.py           Environment & integration diagnostics (`rex-files doctor`)
 ├── rex.py              Rex CLI wrapper, layout JSON queries, `rex.ui.pick` client
 ├── lua/rex-files.lua   Rex Lua action (`rex_files_pick`) printed by `rex-files init lua`
-└── shell/rex-files.zsh zsh auto-open & restart-restore hook printed by `rex-files init zsh`
+└── shell/              zsh and bash auto-open & restart-restore hooks printed by `rex-files init`
 ```
 
 ## Guidelines
 
 - **Keep pure logic testable without Rex or macOS.** Pass `platform`, `which`, `resolve_app`,
-  `env`, or `rex_run` as injectable arguments so CI passes across Ubuntu and macOS on Python
-  3.10 and 3.13.
+  `env`, or `rex_run` as injectable arguments so the tests pass anywhere. CI runs them on
+  Ubuntu with Python 3.10 and 3.13; run them on macOS yourself when you change macOS code.
 - **Keep dependencies minimal.** Currently `textual` is the only runtime dependency; prefer the
   standard library and OS-native tools over adding new packages.
 - **Run all checks before opening a PR:**
