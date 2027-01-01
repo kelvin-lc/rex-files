@@ -136,6 +136,7 @@ uv tool uninstall rex-files    # 卸载（再移除 ~/.zshrc 与 init.lua 中的
   Quick Look、终端分屏预览（`bat` / `glow`）及复制/插入路径。
 - **清晰克制的交互设计**：单击文件仅选中高亮；双击或按 <kbd>Space</kbd> / <kbd>Enter</kbd>
   时，Markdown 默认用 **Typora** 打开，代码/文本默认用 **Zed** 打开，二进制文件走系统默认程序。
+- **内容始终最新**：无论由谁增删文件，两秒内自动反映到目录树；已展开的文件夹、光标和滚动位置保持不变。
 - **一键插入路径**：按 <kbd>i</kbd> 将选中项的相对路径（自动做 shell 转义）直接输入到终端命令行。
 - **自动化的生命周期**：配合 zsh 集成，新建标签页自动带出、Rex 重启后自动恢复、关闭 shell 时自动清理。
 
@@ -160,6 +161,7 @@ rex-files --help     # 查看所有命令与选项
 | 双击文件，或按 <kbd>Space</kbd> / <kbd>Enter</kbd> | 用智能默认应用打开（Markdown 用 Typora，代码/文本用 Zed，其他走系统默认） |
 | 右键，或按 <kbd>o</kbd> | 弹出 Rex 原生「打开方式与常用操作」浮层菜单 |
 | <kbd>i</kbd> | 将选中项的相对路径输入到旁边 shell 命令行 |
+| <kbd>r</kbd> | 立即刷新（文件增删平时也会自动显示） |
 | <kbd>q</kbd> | 关闭目录树侧栏 |
 
 ### 环境变量配置
@@ -204,7 +206,7 @@ rex-files 0.3.2 (darwin)
 ```
 
 - `rex-files` 通过 `rex split` 切出标记为 `files` 的窄窗格，再用 `session.resize_pane` 设定宽度。
-- 目录树订阅 `rex events -s <anchor> --json`，每次收到 `pwd_changed` 即切换根目录，原窗格关闭时自动退出。
+- 目录树订阅 `rex events -s <anchor> --json`，shell 切换目录时随之切换根目录，原窗格关闭时自动退出。以 shell 自己上报的目录（`pwd_changed`）为准，只有从不上报的 shell 才改用其进程的工作目录（`process_changed`）；在别处运行的命令、子 shell 和远程 shell 不会带走目录树。
 - 右键触发 `rex_files_pick` Lua action（`rex.ui.pick`），让菜单原生悬浮在 Rex 窗口上方而不受窄侧栏宽度裁切；未加载该 action 时自动降级为内置 Textual 弹窗。
 - Rex 重启后，zsh 集成检查恢复出来的窗格标签：`files` 执行 `exec rex-files resume` 重新跟随相邻 shell，残留的 `preview` 窗格自动关闭。
 

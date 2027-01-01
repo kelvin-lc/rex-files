@@ -7,6 +7,7 @@ from rex_files.actions import (
     build_menu_items,
     execute_action,
     filter_and_rank_apps,
+    relative_display_path,
     smart_open_command,
 )
 
@@ -211,3 +212,14 @@ def test_execute_action_forwards_on_osc52(monkeypatch):
         on_osc52=osc52.append,
     )
     assert osc52 == ["docs/a.md"]
+
+
+def test_relative_path_below_a_symlinked_root(tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    # The tree shows the root as `link` but lists what is in it by its real path.
+    assert relative_display_path(real.resolve() / "a.txt", link) == "a.txt"
+    assert relative_display_path(link / "a.txt", link) == "a.txt"
+    assert relative_display_path(Path("/elsewhere/a.txt"), link) == "/elsewhere/a.txt"

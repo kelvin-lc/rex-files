@@ -1,11 +1,13 @@
 import asyncio
 import json
+import shutil
 from pathlib import Path
 
 from textual.app import App, ComposeResult
 
 from rex_files import rex
 from rex_files.app import ActionMenuScreen, FileDirectoryTree, FileTree
+from rex_files.follow import DirectoryTracker
 
 
 def test_right_click_requests_context_menu_without_selecting(tmp_path):
@@ -357,7 +359,7 @@ def test_follow_handles_process_changed_and_closes_preview_on_anchor_exit(monkey
     observed_paths: list[Path] = []
 
     async def run() -> None:
-        app = FileTree("blk-anchor", "sess-1", None, "left", tmp_path)
+        app = FileTree("blk-anchor", "sess-1", None, "left", DirectoryTracker(tmp_path))
         app.preview_block = "blk-preview"
         async with app.run_test() as pilot:
             await pilot.pause(0.08)
@@ -367,3 +369,132 @@ def test_follow_handles_process_changed_and_closes_preview_on_anchor_exit(monkey
     asyncio.run(run())
     assert observed_paths == [sub]
     assert closed_blocks == ["blk-preview"]
+
+
+def shown(tree: FileDirectoryTree) -> list[str]:
+    nodes = [tree.get_node_at_line(line) for line in range(1, tree.last_line + 1)]
+    return [str(node.label) for node in nodes if node is not None]
+
+
+def run_in_tree(root: Path, check) -> None:
+    """Run CHECK(tree, pilot) on a tree of ROOT with its first folder expanded."""
+
+    class Harness(App[None]):
+        def compose(self) -> ComposeResult:
+            yield FileDirectoryTree(root)
+
+    async def run() -> None:
+        async with Harness().run_test(size=(40, 20)) as pilot:
+            await pilot.pause(0.1)
+            tree = pilot.app.query_one(FileDirectoryTree)
+            tree.get_node_at_line(1).expand()
+            await pilot.pause(0.1)
+            await check(tree, pilot)
+
+    asyncio.run(run())
+
+
+def make_project(root: Path) -> None:
+    (root / "aaa").mkdir()
+    (root / "aaa" / "inner.txt").touch()
+    (root / "b.txt").touch()
+    (root / "d.txt").touch()
+
+
+def test_sync_adds_and_removes_entries_in_place(tmp_path):
+    make_project(tmp_path)
+
+    async def check(tree, _pilot):
+        tree.cursor_line = 3
+        assert tree.cursor_node.data.path.name == "b.txt"
+
+        (tmp_path / "aaa" / "new.txt").touch()
+        (tmp_path / "a_first.txt").touch()
+        (tmp_path / "zzz").mkdir()
+        (tmp_path / "d.txt").unlink()
+        await tree.sync()
+
+        # Folders come first, `aaa` stays open, and the cursor stays on b.txt.
+        assert shown(tree) == ["aaa", "inner.txt", "new.txt", "zzz", "a_first.txt", "b.txt"]
+        assert tree.cursor_node.data.path.name == "b.txt"
+        assert tree.get_node_at_line(tree.cursor_line) is tree.cursor_node
+
+    run_in_tree(tmp_path, check)
+
+
+def test_sync_moves_the_cursor_off_a_deleted_file(tmp_path):
+    make_project(tmp_path)
+
+    async def check(tree, _pilot):
+        tree.cursor_line = 3
+        (tmp_path / "b.txt").unlink()
+        await tree.sync()
+        assert tree.cursor_node.data.path.name == "d.txt"
+
+        (tmp_path / "d.txt").unlink()
+        await tree.sync()
+        assert tree.cursor_node.data.path.name == "aaa"
+
+        tree.cursor_line = 2
+        (tmp_path / "aaa" / "inner.txt").unlink()
+        await tree.sync()
+        assert tree.cursor_node.data.path.name == "aaa"
+        assert shown(tree) == ["aaa"]
+
+    run_in_tree(tmp_path, check)
+
+
+def test_sync_lists_only_folders_that_changed(tmp_path, monkeypatch):
+    make_project(tmp_path)
+
+    async def check(tree, _pilot):
+        await tree.sync()
+        listed = []
+        monkeypatch.setattr(tree, "filter_paths", lambda paths: listed.append(1) or list(paths))
+        await tree.sync()
+        assert listed == []
+        (tmp_path / "aaa" / "new.txt").touch()
+        await tree.sync()
+        assert listed == [1]
+        await tree.sync(force=True)
+        assert listed == [1, 1, 1]
+
+    run_in_tree(tmp_path, check)
+
+
+def test_sync_replaces_a_file_that_became_a_folder(tmp_path):
+    make_project(tmp_path)
+
+    async def check(tree, _pilot):
+        (tmp_path / "b.txt").unlink()
+        (tmp_path / "b.txt").mkdir()
+        await tree.sync()
+        assert shown(tree) == ["aaa", "inner.txt", "b.txt", "d.txt"]
+        assert tree.get_node_at_line(3).allow_expand
+
+    run_in_tree(tmp_path, check)
+
+
+def test_tree_survives_its_root_being_deleted(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    make_project(root)
+
+    async def check(tree, _pilot):
+        shutil.rmtree(root)
+        await tree.sync(force=True)
+        assert tree.root.data.path == root
+
+    run_in_tree(root, check)
+
+
+def test_tree_syncs_by_itself(tmp_path, monkeypatch):
+    make_project(tmp_path)
+    monkeypatch.setattr(FileDirectoryTree, "SYNC_SECONDS", 0.05)
+
+    async def check(tree, pilot):
+        (tmp_path / "new.txt").touch()
+        await pilot.pause(0.3)
+        assert "new.txt" in shown(tree)
+
+    run_in_tree(tmp_path, check)

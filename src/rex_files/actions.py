@@ -282,10 +282,14 @@ def _app_icon(app: AppInfo) -> str:
 
 
 def relative_display_path(path: Path, root: Path) -> str:
-    try:
-        return str(path.relative_to(root))
-    except ValueError:
-        return str(path)
+    """PATH relative to ROOT, or PATH itself if it is not below ROOT.
+
+    The tree lists a folder reached through a symlink by its real path.
+    """
+    for base in (root, root.resolve()):
+        if path.is_relative_to(base):
+            return str(path.relative_to(base))
+    return str(path)
 
 
 def build_menu_items(

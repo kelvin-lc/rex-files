@@ -8,7 +8,9 @@ import shlex
 import subprocess
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
+from typing import NamedTuple
 
 from textual import events, work
 from textual.app import App, ComposeResult
@@ -17,7 +19,7 @@ from textual.screen import ModalScreen
 from textual.widgets import DirectoryTree, OptionList
 from textual.widgets.directory_tree import DirEntry
 from textual.widgets.option_list import Option
-from textual.widgets.tree import TreeNode
+from textual.widgets.tree import TreeNode, UnknownNodeID
 
 from rex_files import rex
 from rex_files.actions import (
@@ -25,14 +27,26 @@ from rex_files.actions import (
     discover_apps,
     execute_action,
     open_smart_default,
+    relative_display_path,
 )
+from rex_files.follow import DirectoryTracker, is_dir, track
 from rex_files.preview import is_binary, open_quicklook, preview_command, should_use_quicklook
+
+
+class FolderListing(NamedTuple):
+    """What is in an open folder of the tree: each path, and whether it is a folder."""
+
+    node: TreeNode[DirEntry]
+    entry: DirEntry
+    content: list[tuple[Path, bool]]
 
 
 class FileDirectoryTree(DirectoryTree):
     """DirectoryTree with single-click select, double-click/Space open, and right-click menu."""
 
     DOUBLE_CLICK_SECONDS = 0.45
+    # How often to look for files that were added to or removed from open folders.
+    SYNC_SECONDS = 1.5
 
     class ContextMenuRequested(Message):
         """Posted when the user right-clicks a file or directory."""
@@ -52,6 +66,92 @@ class FileDirectoryTree(DirectoryTree):
         super().__init__(path, *args, **kwargs)
         self._last_file_click: tuple[Path, float] | None = None
         self._last_folder_toggle: tuple[Path, float, tuple[int, int]] | None = None
+        self._folder_times: dict[Path, int] = {}  # mtimes of the open folders, as last shown
+
+    def on_mount(self) -> None:
+        self._keep_in_sync()
+
+    @work(exclusive=True, group="sync")
+    async def _keep_in_sync(self) -> None:
+        while True:
+            await asyncio.sleep(self.SYNC_SECONDS)
+            await self.sync()
+
+    async def sync(self, *, force: bool = False) -> None:
+        """Show files and folders that appeared on disk, and drop those that are gone.
+
+        Nodes are added and removed in place: `DirectoryTree.reload` would lose
+        the cursor and redraw everything. Adding, removing, or renaming an entry
+        changes the mtime of its folder, so an unchanged folder costs one stat;
+        FORCE lists every open folder regardless.
+        """
+        async with self.lock:  # the loader and clicks change nodes under it too
+            folders = [(node, node.data) for node in self._open_folders() if node.data]
+            seen = {} if force else self._folder_times
+            changed, self._folder_times = await asyncio.to_thread(self._scan, folders, seen)
+            for listing in changed:
+                # The tree may have moved to another root while we were reading.
+                if listing.node.data is listing.entry and self._has_node(listing.node):
+                    self._update_folder(listing.node, listing.content)
+
+    def _open_folders(self) -> Iterator[TreeNode[DirEntry]]:
+        """The expanded folders whose content is on screen."""
+        pending = [self.root]
+        while pending:
+            node = pending.pop()
+            if node.is_expanded and node.data is not None and node.data.loaded:
+                yield node
+                pending.extend(child for child in node.children if child.allow_expand)
+
+    def _has_node(self, node: TreeNode[DirEntry]) -> bool:
+        try:
+            return self.get_node_by_id(node.id) is node
+        except UnknownNodeID:
+            return False
+
+    def _scan(
+        self, folders: list[tuple[TreeNode[DirEntry], DirEntry]], seen: dict[Path, int]
+    ) -> tuple[list[FolderListing], dict[Path, int]]:
+        """List the FOLDERS whose mtime differs from SEEN; also return all their mtimes."""
+        changed: list[FolderListing] = []
+        times: dict[Path, int] = {}
+        for node, entry in folders:
+            try:
+                # Read the time first: a change during the listing shows up next time.
+                folder = entry.path.expanduser().resolve()
+                times[entry.path] = folder.stat().st_mtime_ns
+                if times[entry.path] != seen.get(entry.path):
+                    content = [(p, is_dir(p)) for p in self.filter_paths(folder.iterdir())]
+                    # The order DirectoryTree uses: folders first, then by name.
+                    content.sort(key=lambda item: (not item[1], item[0].name.lower()))
+                    changed.append(FolderListing(node, entry, content))
+            except OSError:
+                continue  # deleted or unreadable: its parent's listing decides
+        return changed, times
+
+    def _update_folder(self, folder: TreeNode[DirEntry], content: list[tuple[Path, bool]]) -> None:
+        """Make the children of FOLDER match CONTENT, keeping those that still exist."""
+        kinds = {path.name: is_folder for path, is_folder in content}
+        cursor, cursor_index = self.cursor_node, None
+        kept: set[str] = set()
+        for index, child in enumerate(list(folder.children)):
+            name = child.data.path.name if child.data else ""
+            if kinds.get(name) is child.allow_expand:
+                kept.add(name)
+                continue
+            child.remove()
+            if cursor is not None and not self._has_node(cursor):
+                cursor, cursor_index = None, index
+        for index, (path, is_folder) in enumerate(content):
+            if path.name not in kept:
+                folder.add(path.name, DirEntry(path), before=index, allow_expand=is_folder)
+        if cursor_index is not None:  # what the cursor was on is gone: go to its neighbor
+            siblings = folder.children
+            target = siblings[min(cursor_index, len(siblings) - 1)] if siblings else folder
+            # Go by way of the root: the target often takes over the line of the
+            # removed node, and setting the same line again would change nothing.
+            self.cursor_line = 0
+            self.cursor_line = target.line
 
     def action_toggle_node(self) -> None:
         """Expand/collapse folders on Space; open files with the smart default app."""
@@ -204,22 +304,25 @@ class FileTree(App[None]):
         ("q", "quit", "Quit"),
         ("i", "insert_path", "Insert path"),
         ("o", "open_menu", "Open with…"),
+        ("r", "sync_tree", "Refresh"),
     ]
 
-    def __init__(self, anchor: str, session: str, width: int | None, side: str, start: Path):
+    def __init__(
+        self, anchor: str, session: str, width: int | None, side: str, tracker: DirectoryTracker
+    ):
         super().__init__(ansi_color=True)
         self.anchor = anchor  # the pane whose directory we follow
         self.session = session
         self.width = width  # None: keep the width the pane already has
         self.side = side
-        self.start = start
+        self.tracker = tracker
         self.events: asyncio.subprocess.Process | None = None
         self.preview_block: str | None = None  # the one preview pane we reuse
         self.quicklook_proc: subprocess.Popen[bytes] | None = None
         self._preview_lock = threading.Lock()
 
     def compose(self) -> ComposeResult:
-        yield FileDirectoryTree(self.start)
+        yield FileDirectoryTree(self.tracker.current or Path.cwd())
 
     def on_mount(self) -> None:
         self.query_one(FileDirectoryTree).focus()
@@ -272,11 +375,9 @@ class FileTree(App[None]):
             if event.get("type") == "block_closed" or payload.get("name") == "child_exited":
                 anchor_closed = True
                 break
-            path = rex.extract_event_pwd(payload)
+            path = self.tracker.update(payload)
             if path is not None:
-                tree = self.query_one(FileDirectoryTree)
-                if path.is_dir() and path != Path(tree.path):
-                    tree.path = path
+                self.query_one(FileDirectoryTree).path = path
         if anchor_closed:
             await asyncio.to_thread(self._close_preview_block)
         self.exit()
@@ -373,6 +474,10 @@ class FileTree(App[None]):
         else:
             self.call_from_thread(self._show_fallback_menu, path, root, items)
 
+    async def action_sync_tree(self) -> None:
+        """List every open folder again, without waiting for the next check."""
+        await self.query_one(FileDirectoryTree).sync(force=True)
+
     def action_open_menu(self) -> None:
         """Open the action / Open-with menu for the currently highlighted item."""
         tree = self.query_one(FileDirectoryTree)
@@ -387,11 +492,7 @@ class FileTree(App[None]):
         node = tree.cursor_node
         if node is None or node.data is None:
             return
-        path = Path(node.data.path)
-        try:
-            shown = str(path.relative_to(Path(tree.path)))
-        except ValueError:
-            shown = str(path)
+        shown = relative_display_path(Path(node.data.path), Path(tree.path))
         rex.run("send", "-b", self.anchor, shlex.quote(shown) + " ", check=False)
 
     def on_unmount(self) -> None:
@@ -403,7 +504,6 @@ class FileTree(App[None]):
 
 
 def run_tree(anchor: str, session: str, width: int | None, side: str) -> None:
-    # Start where the followed pane is now. Read it before the tree exists:
-    # re-rooting while the first directory is still loading is not reliable.
-    start = rex.block_pwd(anchor) or Path.cwd()
-    FileTree(anchor, session, width, side, start).run()
+    # Find out where the followed pane is before the tree exists: re-rooting
+    # while the first directory is still loading is not reliable.
+    FileTree(anchor, session, width, side, track(anchor)).run()

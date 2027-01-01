@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 
 from rex_files import rex
@@ -19,19 +17,6 @@ def split(before: dict, after: dict) -> dict:
 
 def leaf(block_id: str) -> dict:
     return {"block_id": block_id}
-
-
-@pytest.mark.parametrize(
-    ("pwd", "expected"),
-    [
-        ("file://host.lan/Users/me/code", "/Users/me/code"),
-        ("file://host.lan/Users/me/My%20Dir", "/Users/me/My Dir"),
-        ("file://host.lan/tmp/%E5%9C%BA%E6%99%AF", "/tmp/场景"),
-        ("/plain/path", "/plain/path"),
-    ],
-)
-def test_pwd_to_path(pwd, expected):
-    assert rex.pwd_to_path(pwd) == Path(expected)
 
 
 def test_partner_is_the_pane_beside_the_tree():
@@ -137,55 +122,8 @@ def test_parse_pick_response(raw, expected):
 
 
 @pytest.mark.parametrize(
-    ("payload", "expected"),
-    [
-        (
-            {"name": "pwd_changed", "payload": {"pwd": "file://host/tmp/work"}},
-            Path("/tmp/work"),
-        ),
-        (
-            {
-                "name": "process_changed",
-                "payload": {"foreground": {"pid": 123, "name": "bash", "cwd": "/tmp/sub"}},
-            },
-            Path("/tmp/sub"),
-        ),
-        ({"name": "process_changed", "payload": {"foreground": None}}, None),
-        ({"name": "pwd_changed", "payload": {}}, None),
-        ({"name": "title_changed", "payload": {"title": "bash"}}, None),
-    ],
+    ("output", "expected"), [('{"pwd": "/a"}', {"pwd": "/a"}), ("", {}), ("[]", {})]
 )
-def test_extract_event_pwd(payload, expected):
-    assert rex.extract_event_pwd(payload) == expected
-
-
-def test_block_pwd_falls_back_to_process_cwd(monkeypatch, tmp_path):
-    sub = tmp_path / "sub"
-    sub.mkdir()
-
-    def fake_run(*args, **_kw):
-        if args[-1] == "pwd":
-            return "{}"
-        if args[-1] == "process":
-            return f'{{"foreground": {{"pid": 1, "name": "bash", "cwd": "{sub}"}}}}'
-        return "{}"
-
-    monkeypatch.setattr(rex, "run", fake_run)
-    assert rex.block_pwd("block:1") == sub
-
-
-def test_block_pwd_prefers_pwd_over_process(monkeypatch, tmp_path):
-    osc_dir = tmp_path / "osc"
-    proc_dir = tmp_path / "proc"
-    osc_dir.mkdir()
-    proc_dir.mkdir()
-
-    def fake_run(*args, **_kw):
-        if args[-1] == "pwd":
-            return f'{{"pwd": "file://host{osc_dir}"}}'
-        if args[-1] == "process":
-            return f'{{"foreground": {{"pid": 1, "name": "bash", "cwd": "{proc_dir}"}}}}'
-        return "{}"
-
-    monkeypatch.setattr(rex, "run", fake_run)
-    assert rex.block_pwd("block:1") == osc_dir
+def test_block_call_returns_an_object_whatever_rex_prints(monkeypatch, output, expected):
+    monkeypatch.setattr(rex, "run", lambda *_args, **_kw: output)
+    assert rex.block_call("block:1", "pwd") == expected

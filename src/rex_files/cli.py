@@ -22,8 +22,8 @@ Open a file tree in a narrow pane beside the current Rex pane. The tree follows
 that pane: every cd there re-roots it. Click a folder to expand it, click a
 file to select it, double-click (or press Space/Enter) on a file to open it in
 its default app (Typora for Markdown, Zed for code/text), right-click (or press
-o) to choose how to open it; press i to type the selected path into the shell
-and q to close the tree."""
+o) to choose how to open it; press i to type the selected path into the shell,
+r to refresh, and q to close the tree."""
 
 EPILOG = """\
 other commands:

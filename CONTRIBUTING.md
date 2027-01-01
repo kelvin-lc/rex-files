@@ -33,6 +33,7 @@ unit tests run deterministically on both macOS and Linux without a live Rex serv
 src/rex_files/
 ├── cli.py              CLI entrypoint (`rex-files`, `init`, `doctor`, `auto`, `resume`)
 ├── app.py              Textual UI (`FileDirectoryTree`, `FileTree`, `ActionMenuScreen`)
+├── follow.py           Which directory the followed shell is in, worked out from Rex events
 ├── actions.py          macOS app discovery (NSWorkspace), menu builder, smart default open
 ├── preview.py          Binary detection, Quick Look heuristic, terminal pager command selection
 ├── doctor.py           Environment & integration diagnostics (`rex-files doctor`)
