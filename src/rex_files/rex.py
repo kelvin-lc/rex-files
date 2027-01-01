@@ -1,4 +1,4 @@
-"""Talking to Rex: its CLI, the layout of a session, and the paths it reports.
+"""Talking to Rex: its CLI and the layout of a session.
 
 Everything that runs the `rex` command lives here. The functions that only read
 a session's JSON are pure, so they can be tested without Rex.
@@ -10,9 +10,7 @@ import json
 import os
 import subprocess
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlparse
 
 TREE_LABEL = "files"
 PREVIEW_LABEL = "preview"
@@ -64,70 +62,13 @@ def session_layout(session: str) -> Layout:
     return json.loads(run("session", "inspect", session, "--json"))
 
 
-def pwd_to_path(pwd: str) -> Path:
-    """Turn a directory a terminal reported into a path.
-
-    OSC 7 reports a file://host/path URL with %XX escapes; OSC 9 and OSC 1337
-    report a plain path.
-    """
-    if pwd.startswith("file://"):
-        return Path(unquote(urlparse(pwd).path))
-    return Path(pwd)
-
-
-def extract_event_pwd(payload: dict[str, Any]) -> Path | None:
-    """Extract a working directory from a Rex block event payload.
-
-    Handles both `pwd_changed` (shell OSC 7/9/1337) and `process_changed`
-    (`foreground.cwd`, which Rex emits on Linux and macOS even when a shell does
-    not emit OSC 7).
-    """
-    name = payload.get("name")
-    inner = payload.get("payload")
-    if not isinstance(inner, dict):
-        return None
-    if name == "pwd_changed":
-        pwd = inner.get("pwd")
-        return pwd_to_path(pwd) if isinstance(pwd, str) and pwd else None
-    if name == "process_changed":
-        foreground = inner.get("foreground")
-        if isinstance(foreground, dict):
-            cwd = foreground.get("cwd")
-            if isinstance(cwd, str) and cwd:
-                return pwd_to_path(cwd)
-    return None
-
-
-def block_pwd(block: str) -> Path | None:
-    """The working directory of the shell in BLOCK, if it still exists.
-
-    Checks Rex's OSC-reported `pwd` first, then falls back to the foreground or
-    child process cwd (needed for shells like default Linux bash that do not
-    emit OSC 7).
-    """
+def block_call(block: str, method: str) -> dict[str, Any]:
+    """Call a read-only METHOD of BLOCK, such as `pwd`; {} if it fails."""
     try:
-        raw = json.loads(run("block", "call", "-b", block, "pwd", timeout=5))
-        pwd = raw.get("pwd") if isinstance(raw, dict) else None
-        if isinstance(pwd, str) and pwd:
-            path = pwd_to_path(pwd)
-            if path.is_dir():
-                return path
-    except (RexError, ValueError, KeyError, TypeError):
-        pass
-    try:
-        proc = json.loads(run("block", "call", "-b", block, "process", timeout=5))
-        if isinstance(proc, dict):
-            for key in ("foreground", "child"):
-                entry = proc.get(key)
-                if isinstance(entry, dict):
-                    cwd = entry.get("cwd")
-                    if isinstance(cwd, str) and cwd:
-                        path = pwd_to_path(cwd)
-                        if path.is_dir():
-                            return path
-    except (RexError, ValueError, KeyError, TypeError):
-        pass
-    return None
+        result = json.loads(run("block", "call", "-b", block, method, timeout=5))
+    except (RexError, ValueError):
+        return {}
+    return result if isinstance(result, dict) else {}
 
 
 def close_block(block: str) -> None:

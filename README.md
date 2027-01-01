@@ -148,6 +148,8 @@ uv tool uninstall rex-files    # uninstall (then remove the ~/.zshrc and init.lu
 - **Intentional click & keyboard ergonomics.** Single-click a file to select it; double-click or
   press <kbd>Space</kbd> / <kbd>Enter</kbd> to open Markdown in **Typora**, code/text in **Zed**,
   and binary files in their system default app.
+- **Always current.** Files that appear or disappear on disk, whoever creates them, show up within
+  two seconds. Open folders, the cursor, and the scroll position stay where they are.
 - **Zero-friction path insertion.** Press <kbd>i</kbd> to type the shell-quoted relative path
   directly onto your terminal's command line.
 - **Automatic lifecycle.** Opens automatically in new tabs, restores cleanly after Rex restarts
@@ -174,6 +176,7 @@ rex-files --help     # show all commands and options
 | Double-click file, or <kbd>Space</kbd> / <kbd>Enter</kbd> | Open in default app (Typora for Markdown, Zed for code/text, system default for binary) |
 | Right-click, or <kbd>o</kbd> | Open native action / "Open with" menu |
 | <kbd>i</kbd> | Insert selected relative path into the shell pane |
+| <kbd>r</kbd> | Refresh now (new and deleted files also show up by themselves) |
 | <kbd>q</kbd> | Close the sidebar |
 
 ### Configuration
@@ -219,8 +222,10 @@ Pass `--json` for structured output in scripts or agent workflows.
 
 - `rex-files` creates a split via `rex split`, labels the pane `files`, and sets its width with
   `session.resize_pane`.
-- The tree streams `rex events -s <anchor> --json`, re-rooting on every `pwd_changed` event and
-  exiting cleanly when the paired pane closes.
+- The tree streams `rex events -s <anchor> --json`, re-rooting when the shell changes
+  directory and exiting cleanly when the paired pane closes. What the shell reports (`pwd_changed`)
+  wins; the working directory of its process (`process_changed`) stands in for shells that report
+  nothing. Commands, subshells, and remote shells that run elsewhere do not move the tree.
 - Right-click invokes the `rex_files_pick` Lua action (`rex.ui.pick`) so the action menu floats
   natively over the Rex window instead of clipping inside a narrow column; when unavailable, it
   falls back automatically to a Textual modal screen.

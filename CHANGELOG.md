@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The tree shows files and folders that appear or disappear on disk within two seconds, and
+  `r` refreshes it at once. Open folders, the cursor, and the scroll position are kept.
+
+### Fixed
+
+- Open folders no longer collapse when a command runs in a directory reached through a symlink,
+  or when a command or subshell runs elsewhere, as in `(cd build && make)`. The directory the
+  shell reports now wins over the working directory of whatever runs in the foreground.
+- A directory reported from another machine, as by a shell over ssh, no longer moves the tree to
+  a local directory of the same name.
+- `i` and "Copy relative path" give a relative path below a symlinked directory too.
+- A single click on a folder expands or collapses it once instead of twice, and a double-click
+  no longer bounces it back (#11).
+
 ## [0.3.2] - 2026-12-25
 
 ### Added
