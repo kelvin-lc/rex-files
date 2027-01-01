@@ -18,7 +18,8 @@ classifiers = [
     "Topic :: Terminals",
     "Topic :: Utilities",
 ]
-dependencies = ["textual>=8"]
+# The tree overrides private event handlers of Textual, which a new major version may change.
+dependencies = ["textual>=8,<9"]
 
 [project.urls]
 Homepage = "https://github.com/kelvin-lc/rex-files"
