@@ -21,7 +21,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
 
-  test:
+  pytest:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -36,3 +36,11 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y zsh
       - run: uv sync --no-progress
       - run: uv run pytest
+
+  # The branch rules require a check called "test"; it passes if all of the above do.
+  test:
+    needs: [lint, pytest]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: ${{ needs.lint.result == 'success' && needs.pytest.result == 'success' }}
