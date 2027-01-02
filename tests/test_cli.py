@@ -74,6 +74,45 @@ def layout(*labels: str) -> dict:
     return {"windows": [{"layers": [{"layout": tree, "blocks": blocks}]}]}
 
 
+@pytest.mark.parametrize("command", ["auto", "resume", "_adopt"])
+def test_no_arg_commands_accept_help_without_running(command, monkeypatch, capsys):
+    monkeypatch.setattr(
+        rex, "run", lambda *_a, **_k: pytest.fail(f"rex should not run for {command} --help")
+    )
+    with pytest.raises(SystemExit) as exc:
+        main([command, "--help"])
+    assert exc.value.code == 0
+    assert f"rex-files {command}" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("args", [["auto", "extra"], ["resume", "--unknown"], ["_adopt", "1"]])
+def test_no_arg_commands_reject_extra_args(args):
+    with pytest.raises(SystemExit) as exc:
+        main(args)
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize(
+    ("label", "status", "closed"),
+    [
+        (rex.TREE_LABEL, 0, ["block:me"]),
+        ("shell", 1, []),
+        ("", 1, []),
+    ],
+)
+def test_resume_closes_only_a_lone_tree_pane(monkeypatch, capsys, label, status, closed):
+    calls: list[str] = []
+    monkeypatch.setenv("REX_BLOCK", "block:me")
+    monkeypatch.setattr(rex, "session_id", lambda: "session:1")
+    monkeypatch.setattr(rex, "session_layout", lambda _session: layout(label))
+    monkeypatch.setattr(rex, "close_block", calls.append)
+
+    assert main(["resume"]) == status
+    assert calls == closed
+    if status:
+        assert "nothing beside this pane" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize(
     ("labels", "status", "renamed"),
     [

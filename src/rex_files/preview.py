@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import stat
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -11,8 +12,10 @@ MARKDOWN_SUFFIXES = frozenset({".md", ".markdown", ".mdx"})
 
 
 def is_binary(path: Path) -> bool:
-    """Whether PATH looks like a binary file (a NUL byte in its first 8 KiB)."""
+    """Whether PATH looks like a binary file (non-regular, or a NUL byte in its first 8 KiB)."""
     try:
+        if not stat.S_ISREG(path.stat().st_mode):
+            return True
         with path.open("rb") as f:
             return b"\0" in f.read(8192)
     except OSError:

@@ -47,17 +47,22 @@ environment:
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     command = args[0] if args else ""
+    no_arg_commands = {
+        "auto": (auto, "Open the tree if this pane is alone in its window."),
+        "resume": (resume, "Turn a restored tree pane back into a tree beside its partner."),
+        "_adopt": (adopt, "Internal: relabel a pre-0.3.3 tree pane to the current label."),
+    }
     try:
         if command == "init":
             return init(args[1:])
         if command == "doctor":
             return doctor(args[1:])
-        if command == "auto":
-            return auto()
-        if command == "resume":
-            return resume()
-        if command == "_adopt":
-            return adopt()
+        if command in no_arg_commands:
+            handler, description = no_arg_commands[command]
+            argparse.ArgumentParser(
+                prog=f"rex-files {command}", description=description
+            ).parse_args(args[1:])
+            return handler()
         if command == "_follow":
             return follow(args[1:])
         options = parse_open_args(args)
@@ -194,8 +199,11 @@ def resume() -> int:
     """
     me = rex.current_block()
     session = rex.session_id()
-    anchor = rex.find_partner(rex.session_layout(session), me)
+    layout = rex.session_layout(session)
+    anchor = rex.find_partner(layout, me)
     if anchor is None:
+        if rex.block_labels(layout).get(me) != rex.TREE_LABEL:
+            raise rex.RexError("nothing beside this pane to follow")
         # Nothing to follow. Rex keeps a pane whose program exits right after
         # it starts (to show startup errors), so close the pane explicitly.
         rex.close_block(me)
@@ -221,8 +229,13 @@ def adopt() -> int:
 
 def follow(args: list[str]) -> int:
     """Internal: run the tree in a pane that open_tree created."""
-    anchor, session, width, side = args
+    parser = argparse.ArgumentParser(prog="rex-files _follow")
+    parser.add_argument("anchor")
+    parser.add_argument("session")
+    parser.add_argument("width", type=_percent)
+    parser.add_argument("side", choices=SIDES)
+    options = parser.parse_args(args)
     from rex_files.app import run_tree
 
-    run_tree(anchor, session, int(width), side)
+    run_tree(options.anchor, options.session, options.width, options.side)
     return 0

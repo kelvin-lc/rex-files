@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from rex_files.preview import is_binary, preview_command
@@ -17,6 +18,20 @@ def test_file_with_nul_bytes_is_binary(tmp_path):
 
 def test_missing_file_is_not_binary(tmp_path):
     assert not is_binary(tmp_path / "missing")
+
+
+def test_fifo_is_treated_as_binary_without_blocking(tmp_path):
+    pipe = tmp_path / "pipe"
+    os.mkfifo(pipe)
+    assert is_binary(pipe)
+
+
+def test_symlink_follows_target_regular_file(tmp_path):
+    target = tmp_path / "note.txt"
+    target.write_text("hello\n")
+    link = tmp_path / "link.txt"
+    link.symlink_to(target)
+    assert not is_binary(link)
 
 
 def everything(name: str) -> str:
