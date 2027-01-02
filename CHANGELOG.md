@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.4] - 2027-01-02
+
+### Fixed
+
+- Auto-opening the sidebar in a new tab no longer takes keyboard focus away from the shell.
+- Failed file opens (such as `rex open` when Remote Control is disabled, or a missing file) now
+  show an error notification instead of failing silently.
+- Newly opened sidebars inherit `PATH`, `REX_FILES_MD_APP`, and `REX_FILES_CODE_APP` from the
+  calling shell, and terminal previews launch `bat` / `glow` by their resolved paths.
+- Linux directories no longer offer "Open with default app" (`rex open` rejects directories).
+- `rex-files auto --help` and `rex-files resume --help` print help instead of running, and
+  `rex-files resume` refuses to close a lone pane that is not labelled as a tree.
+- Clicking a broken symlink or named pipe only selects it instead of opening it, and named pipes
+  no longer hang the tree or block exit.
+- The tree keeps following `cd` after `exec bash` replaces a reporting shell in place, and ignores
+  directories reported over `ssh` even without a hostname.
+- The zsh hook works under `setopt nounset`, both shell hooks skip the `rex block inspect` check
+  in nested shells, `rex-files doctor` detects active pane integration regardless of where it was
+  loaded from and handles empty `XDG_CONFIG_HOME`, and stale `REX_BLOCK` reports a clean error.
+
 ## [0.3.3] - 2027-01-01
 
 ### Added
@@ -119,6 +139,7 @@ All notable changes to this project are documented here. The format follows
 - zsh integration (`rex-files init zsh`): opens a tree in each new tab or window and restores
   trees after a restart.
 
+[0.3.4]: https://github.com/kelvin-lc/rex-files/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/kelvin-lc/rex-files/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/kelvin-lc/rex-files/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/kelvin-lc/rex-files/compare/v0.3.0...v0.3.1
