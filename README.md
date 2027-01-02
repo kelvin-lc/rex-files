@@ -189,6 +189,9 @@ rex-files --help     # show all commands and options
 | `REX_FILES_CODE_APP` | `Zed` | macOS app for double-click / <kbd>Space</kbd> on code/text (empty = system default) |
 | `REX_FILES_AUTO` | `1` | Set to `0` to disable automatic open and restore in zsh and bash |
 
+Export these variables in your shell rc file **before** the `rex-files init` line so newly opened
+sidebars inherit them.
+
 ### Diagnostics
 
 ```text

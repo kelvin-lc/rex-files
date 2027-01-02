@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -213,13 +214,37 @@ def context(path: str = "/repo/docs/a b.md", **options) -> ActionContext:
         ("reveal", "darwin", ["open", "-R"]),
         ("open_finder", "darwin", ["open", "-a", "Finder"]),
         ("app:/Applications/Zed.app", "darwin", ["open", "-a", "/Applications/Zed.app"]),
-        ("app:/usr/bin/zed", "linux", ["rex", "open"]),
         ("open_default", "linux", ["rex", "open"]),
     ],
 )
 def test_actions_that_open_something(spawned, action, platform, command):
     execute_action(action, context(platform=platform))
     assert spawned == [[*command, "/repo/docs/a b.md"]]
+
+
+def test_spawn_detached_reports_failure(monkeypatch):
+    proc = MagicMock(returncode=1)
+    proc.communicate.return_value = (None, "remote control is disabled\n")
+    monkeypatch.setattr(actions.subprocess, "Popen", lambda *_args, **_kw: proc)
+    with pytest.raises(ActionError, match="remote control is disabled"):
+        actions._spawn_detached(["rex", "open", "/repo/a.txt"])
+
+
+def test_spawn_detached_falls_back_when_stderr_is_empty(monkeypatch):
+    proc = MagicMock(returncode=1)
+    proc.communicate.return_value = (None, "")
+    monkeypatch.setattr(actions.subprocess, "Popen", lambda *_args, **_kw: proc)
+    with pytest.raises(ActionError, match="open failed"):
+        actions._spawn_detached(["open", "/repo/a.txt"])
+
+
+def test_spawn_detached_leaves_slow_command_running_on_timeout(monkeypatch):
+    proc = MagicMock(returncode=None)
+    proc.communicate.side_effect = actions.subprocess.TimeoutExpired(["rex", "open"], 10)
+    monkeypatch.setattr(actions.subprocess, "Popen", lambda *_args, **_kw: proc)
+    actions._spawn_detached(["rex", "open", "/repo/big.bin"])
+    proc.kill.assert_not_called()
+    proc.terminate.assert_not_called()
 
 
 def test_actions_that_the_app_carries_out():
@@ -263,10 +288,11 @@ def test_insert_path_types_it_as_one_argument(sent, path, typed):
 def test_every_menu_item_can_be_run(spawned, copied, sent, platform, is_dir, is_binary):
     done = MagicMock()
     options = {"on_quicklook": done, "on_terminal_preview": done, "platform": platform}
+    apps = [AppInfo("Zed", "/Applications/Zed.app")] if platform == "darwin" else []
     items = build_menu_items(
         Path("/repo/a"),
         Path("/repo"),
-        apps=[AppInfo("Zed", "/Applications/Zed.app")],
+        apps=apps,
         is_dir=is_dir,
         is_binary_file=is_binary,
         platform=platform,
@@ -292,7 +318,16 @@ def test_menu_for_binary_files_and_on_linux():
         "preview_terminal",
         *rest,
     ]
-    assert ids(is_dir=True, is_binary_file=False, platform="linux") == ["open_default", *rest]
+    assert ids(is_dir=True, is_binary_file=False, platform="linux") == rest
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS LaunchServices only")
+def test_discover_apps_finds_real_apps_on_macos(tmp_path):
+    f = tmp_path / "note.txt"
+    f.write_text("hello\n")
+    apps = actions.discover_apps(f)
+    assert apps
+    assert all(Path(app.path).exists() for app in apps)
 
 
 def test_menu_shows_paths_with_braces_as_they_are():

@@ -28,12 +28,16 @@ def nothing(name: str) -> None:
 
 
 def test_markdown_uses_glow():
-    assert preview_command(Path("/d/README.md"), everything) == ["glow", "--pager", "README.md"]
+    assert preview_command(Path("/d/README.md"), everything) == [
+        "/usr/bin/glow",
+        "--pager",
+        "README.md",
+    ]
 
 
 def test_code_uses_bat_without_quitting_on_short_files():
     command = preview_command(Path("/d/main.py"), everything)
-    assert command[0] == "bat"
+    assert command[0] == "/usr/bin/bat"
     assert "--paging=always" in command
     assert not any("-F" in part for part in command)
     assert command[-1] == "main.py"
@@ -44,11 +48,15 @@ def test_code_uses_batcat_on_debian_ubuntu():
         Path("/d/main.py"),
         lambda name: "/usr/bin/batcat" if name == "batcat" else None,
     )
-    assert command == ["batcat", "--paging=always", "--pager=less -R", "main.py"]
+    assert command == ["/usr/bin/batcat", "--paging=always", "--pager=less -R", "main.py"]
 
 
 def test_falls_back_to_less():
     assert preview_command(Path("/d/README.md"), nothing) == ["less", "-R", "README.md"]
+    assert preview_command(
+        Path("/d/README.md"),
+        lambda name: "/usr/local/bin/less" if name == "less" else None,
+    ) == ["/usr/local/bin/less", "-R", "README.md"]
 
 
 def test_file_name_that_looks_like_an_option():

@@ -174,6 +174,8 @@ rex-files --help     # 查看所有命令与选项
 | `REX_FILES_CODE_APP` | `Zed` | 双击 / 空格打开代码/文本使用的 macOS 应用（设为空则走系统默认） |
 | `REX_FILES_AUTO` | `1` | 设为 `0` 时关闭 zsh 和 bash 的自动打开与重启恢复 |
 
+请在 shell 配置文件中 `export` 这些环境变量，并放在 `rex-files init` 集成行**之前**，以便新打开的目录树继承它们。
+
 ### 环境自检（`rex-files doctor`）
 
 ```text

@@ -50,6 +50,21 @@ def test_open_outside_rex_fails_cleanly(monkeypatch, capsys):
     assert "inside a Rex pane" in capsys.readouterr().err
 
 
+def test_open_tree_forwards_env_variables(monkeypatch):
+    calls: list[tuple[str, ...]] = []
+    monkeypatch.setenv("REX_BLOCK", "block:anchor")
+    monkeypatch.setattr(rex, "session_id", lambda: "session:1")
+    monkeypatch.setattr(rex, "run", lambda *args, **_kw: calls.append(args) or "")
+
+    assert main(["20", "right"]) == 0
+    assert len(calls) == 1
+    args = calls[0]
+    sep = args.index("--")
+    flags = args[:sep]
+    env_pairs = [flags[i + 1] for i, flag in enumerate(flags) if flag == "--env"]
+    assert env_pairs == ["PATH", "REX_FILES_MD_APP", "REX_FILES_CODE_APP"]
+
+
 def layout(*labels: str) -> dict:
     """A window with these panes side by side; the first one is `block:me`."""
     ids = ["block:me", "block:other"][: len(labels)]

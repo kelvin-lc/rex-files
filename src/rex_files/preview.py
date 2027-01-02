@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -28,20 +27,19 @@ def preview_command(path: Path, which: Callable[[str], str | None] = shutil.whic
     (no less -F), or the pane would close before the user reads it.
     """
     name = f"./{path.name}" if path.name.startswith("-") else path.name  # not an option
-    if path.suffix.lower() in MARKDOWN_SUFFIXES and which("glow"):
-        return ["glow", "--pager", name]
+    if path.suffix.lower() in MARKDOWN_SUFFIXES and (glow := which("glow")):
+        return [glow, "--pager", name]
     for bat in ("bat", "batcat"):
-        if which(bat):
-            return [bat, "--paging=always", "--pager=less -R", name]
-    return ["less", "-R", name]
+        if resolved := which(bat):
+            return [resolved, "--paging=always", "--pager=less -R", name]
+    return [which("less") or "less", "-R", name]
 
 
 def open_quicklook(path: Path) -> subprocess.Popen[bytes]:
-    """Show PATH in macOS Quick Look (or `rex open` elsewhere) and return the process."""
-    if sys.platform == "darwin" and shutil.which("qlmanage"):
-        command = ["qlmanage", "-p", str(path)]
-    else:
-        command = ["rex", "open", str(path)]
+    """Show PATH in macOS Quick Look and return the process."""
     return subprocess.Popen(
-        command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True
+        ["qlmanage", "-p", str(path)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
     )
