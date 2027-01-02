@@ -10,7 +10,8 @@
 # Set REX_FILES_AUTO=0 to turn both off. Shells started by AI coding agents
 # (CLAUDECODE is set) and shells without a terminal are left alone.
 
-if [[ -o interactive && -t 1 && -n $REX_BLOCK && -z $CLAUDECODE && ${REX_FILES_AUTO:-1} != 0 ]] \
+if [[ -o interactive && -t 1 && -n ${REX_BLOCK:-} && -z ${CLAUDECODE:-} \
+    && ${REX_FILES_AUTO:-1} != 0 && ${_REX_FILES_PANE:-} != "$REX_BLOCK" ]] \
     && (( $+commands[rex] && $+commands[rex-files] )); then
   case $(rex block inspect "$REX_BLOCK" --json 2>/dev/null | grep -m1 '"label":') in
     *'"rex-files"'*)
@@ -22,8 +23,6 @@ if [[ -o interactive && -t 1 && -n $REX_BLOCK && -z $CLAUDECODE && ${REX_FILES_A
       rex block close "$REX_BLOCK"; exit ;;
   esac
   # Once per pane: `exec zsh` keeps the environment, so a reload does not reopen.
-  if [[ $_REX_FILES_PANE != $REX_BLOCK ]]; then
-    export _REX_FILES_PANE=$REX_BLOCK
-    rex-files auto >/dev/null 2>&1 &!
-  fi
+  export _REX_FILES_PANE=$REX_BLOCK
+  rex-files auto >/dev/null 2>&1 &!
 fi

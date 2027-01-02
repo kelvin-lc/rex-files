@@ -1,5 +1,10 @@
+import os
+import pty
+import select
 import shutil
 import subprocess
+import time
+from pathlib import Path
 
 import pytest
 
@@ -50,6 +55,35 @@ def test_open_outside_rex_fails_cleanly(monkeypatch, capsys):
     assert "inside a Rex pane" in capsys.readouterr().err
 
 
+def test_open_tree_forwards_env_variables(monkeypatch):
+    calls: list[tuple[str, ...]] = []
+    monkeypatch.setenv("REX_BLOCK", "block:anchor")
+    monkeypatch.setattr(rex, "session_id", lambda: "session:1")
+    monkeypatch.setattr(rex, "run", lambda *args, **_kw: calls.append(args) or "")
+
+    assert main(["20", "right"]) == 0
+    assert len(calls) == 1
+    args = calls[0]
+    sep = args.index("--")
+    flags = args[:sep]
+    env_pairs = [flags[i + 1] for i, flag in enumerate(flags) if flag == "--env"]
+    assert env_pairs == ["PATH", "REX_FILES_MD_APP", "REX_FILES_CODE_APP"]
+    assert "--focus=false" not in flags
+
+
+def test_auto_opens_tree_without_stealing_focus(monkeypatch):
+    calls: list[tuple[str, ...]] = []
+    monkeypatch.setenv("REX_BLOCK", "block:me")
+    monkeypatch.setattr(rex, "session_id", lambda: "session:1")
+    monkeypatch.setattr(rex, "session_layout", lambda _session: layout("shell"))
+    monkeypatch.setattr(rex, "run", lambda *args, **_kw: calls.append(args) or "")
+
+    assert main(["auto"]) == 0
+    assert len(calls) == 1
+    flags = calls[0][: calls[0].index("--")]
+    assert "--focus=false" in flags
+
+
 def layout(*labels: str) -> dict:
     """A window with these panes side by side; the first one is `block:me`."""
     ids = ["block:me", "block:other"][: len(labels)]
@@ -57,6 +91,48 @@ def layout(*labels: str) -> dict:
     tree = {"split": {"before": leaves[0], "after": leaves[1]}} if len(labels) > 1 else leaves[0]
     blocks = [{"block_id": i, "label": label} for i, label in zip(ids, labels, strict=True)]
     return {"windows": [{"layers": [{"layout": tree, "blocks": blocks}]}]}
+
+
+@pytest.mark.parametrize("command", ["auto", "resume", "_adopt"])
+def test_no_arg_commands_accept_help_without_running(command, monkeypatch, capsys):
+    monkeypatch.setattr(
+        rex, "run", lambda *_a, **_k: pytest.fail(f"rex should not run for {command} --help")
+    )
+    with pytest.raises(SystemExit) as exc:
+        main([command, "--help"])
+    assert exc.value.code == 0
+    assert f"rex-files {command}" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("args", [["auto", "extra"], ["resume", "--unknown"], ["_adopt", "1"]])
+def test_no_arg_commands_reject_extra_args(args, monkeypatch):
+    monkeypatch.setattr(
+        rex, "run", lambda *_a, **_k: pytest.fail(f"rex should not run for {args!r}")
+    )
+    with pytest.raises(SystemExit) as exc:
+        main(args)
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize(
+    ("label", "status", "closed"),
+    [
+        (rex.TREE_LABEL, 0, ["block:me"]),
+        ("shell", 1, []),
+        ("", 1, []),
+    ],
+)
+def test_resume_closes_only_a_lone_tree_pane(monkeypatch, capsys, label, status, closed):
+    calls: list[str] = []
+    monkeypatch.setenv("REX_BLOCK", "block:me")
+    monkeypatch.setattr(rex, "session_id", lambda: "session:1")
+    monkeypatch.setattr(rex, "session_layout", lambda _session: layout(label))
+    monkeypatch.setattr(rex, "close_block", calls.append)
+
+    assert main(["resume"]) == status
+    assert calls == closed
+    if status:
+        assert "nothing beside this pane" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -124,17 +200,88 @@ def test_doctor_command_outputs_json(monkeypatch, capsys):
     assert '"name": "rex"' in out
 
 
-@pytest.mark.skipif(shutil.which("zsh") is None, reason="zsh is not installed")
-def test_zsh_integration_parses(tmp_path, capsys):
-    main(["init", "zsh"])
-    script = tmp_path / "rex-files.zsh"
-    script.write_text(capsys.readouterr().out)
-    subprocess.run(["zsh", "-n", str(script)], check=True)
+def _run_shell_hook_in_pty(shell: str, script: Path, env: dict[str, str]) -> tuple[int, str]:
+    master, slave = pty.openpty()
+    body = f'source "{script}"; printf "PANE=%s\\n" "${{_REX_FILES_PANE:-}}"'
+    cmd = (
+        [shell, "-f", "-i", "-u", "-c", body]
+        if shell == "zsh"
+        else [shell, "--norc", "--noprofile", "-i", "-u", "-c", body]
+    )
+    proc = subprocess.Popen(
+        cmd,
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+        env=env,
+        close_fds=True,
+        start_new_session=True,
+    )
+    os.close(slave)
+    chunks: list[bytes] = []
+    try:
+        deadline = time.monotonic() + 10
+        while True:
+            remaining = max(0.0, deadline - time.monotonic())
+            ready, _, _ = select.select([master], [], [], remaining)
+            if not ready:
+                proc.kill()
+                break
+            try:
+                data = os.read(master, 4096)
+            except OSError:
+                break
+            if not data:
+                break
+            chunks.append(data)
+        proc.wait(timeout=5)
+    finally:
+        os.close(master)
+    return proc.returncode, b"".join(chunks).decode("utf-8", errors="replace")
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash is not installed")
-def test_bash_integration_parses(tmp_path, capsys):
-    main(["init", "bash"])
-    script = tmp_path / "rex-files.bash"
+@pytest.mark.parametrize("shell", ["zsh", "bash"])
+def test_shell_integration_runs_under_nounset_and_skips_nested_shells(shell, tmp_path, capsys):
+    if shutil.which(shell) is None:
+        pytest.skip(f"{shell} is not installed")
+    main(["init", shell])
+    script = tmp_path / f"rex-files.{shell}"
     script.write_text(capsys.readouterr().out)
-    subprocess.run(["bash", "-n", str(script)], check=True)
+    subprocess.run([shell, "-n", str(script)], check=True)
+
+    stub_bin = tmp_path / "bin"
+    stub_bin.mkdir()
+    log = tmp_path / "calls.log"
+    for name, extra in (
+        ("rex", 'printf \'{"block":{"label":"shell"}}\\n\''),
+        ("rex-files", ""),
+    ):
+        stub = stub_bin / name
+        stub.write_text(f'#!/bin/sh\necho "{name} $*" >> "{log}"\n{extra}\n')
+        stub.chmod(0o755)
+
+    base_env = {
+        "PATH": f"{stub_bin}:{os.environ.get('PATH', '/usr/bin:/bin')}",
+        "HOME": str(tmp_path),
+        "REX_BLOCK": "block:1",
+    }
+
+    # Fresh pane: runs inspect + auto and records _REX_FILES_PANE without nounset errors.
+    code, out = _run_shell_hook_in_pty(shell, script, base_env)
+    assert code == 0, out
+    assert "PANE=block:1" in out
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline:
+        if log.exists() and "rex-files auto" in log.read_text():
+            break
+        time.sleep(0.02)
+    calls = log.read_text().splitlines()
+    assert "rex block inspect block:1 --json" in calls
+    assert "rex-files auto" in calls
+
+    # Nested shell in the same pane: skips both inspect and auto.
+    log.unlink()
+    code, out = _run_shell_hook_in_pty(shell, script, {**base_env, "_REX_FILES_PANE": "block:1"})
+    assert code == 0, out
+    assert "PANE=block:1" in out
+    assert not log.exists()

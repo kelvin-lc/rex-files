@@ -112,6 +112,9 @@ class DirectoryTracker:
         pwd, owner = report.get("pwd"), _dict(report.get("owner"))
         if not isinstance(pwd, str) or not pwd:
             return None
+        if owner.get("name") == "ssh":
+            # Whatever ssh reports is a remote path, even without a host name.
+            return None
         host, path = split_report(pwd)
         # A shell keeps the host name it started with, which a change of network
         # can outdate, but a shell that runs here always reports a local path.
@@ -141,9 +144,13 @@ class DirectoryTracker:
         pid, argv0 = process.get("pid"), process.get("argv0") or process.get("name") or ""
         if pid is None:
             return False
-        for depth, (shell, _) in enumerate(self._shells):
+        for depth, (shell, name) in enumerate(self._shells):
             if shell == pid:
                 del self._shells[depth + 1 :]  # the shells inside this one have ended
+                if argv0 != name:
+                    # `exec <other-shell>` replaced the process in place.
+                    self._shells[depth] = (pid, argv0)
+                    self._reporting.discard(pid)
                 return True
         if not known and process.get("name") not in SHELLS:
             return False

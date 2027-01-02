@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -152,6 +153,74 @@ def test_single_click_selects_and_double_click_opens_file(tmp_path):
 
     asyncio.run(run())
     assert selected == []
+
+
+def test_single_click_broken_symlink_and_fifo_only_selects(tmp_path):
+    broken = tmp_path / "broken_link"
+    broken.symlink_to(tmp_path / "does_not_exist")
+    pipe = tmp_path / "fifo_pipe"
+    os.mkfifo(pipe)
+
+    selected: list[Path] = []
+    quick_opened: list[Path] = []
+
+    class Harness(App[None]):
+        def compose(self) -> ComposeResult:
+            yield FileDirectoryTree(tmp_path)
+
+        def on_directory_tree_file_selected(self, event: FileDirectoryTree.FileSelected) -> None:
+            selected.append(Path(event.path))
+
+        def on_file_directory_tree_quick_open_requested(
+            self, event: FileDirectoryTree.QuickOpenRequested
+        ) -> None:
+            quick_opened.append(event.path)
+
+    async def run() -> None:
+        app = Harness()
+        async with app.run_test() as pilot:
+            await pilot.pause(0.2)
+            tree = app.query_one(FileDirectoryTree)
+            # Line 1: broken_link, Line 2: fifo_pipe (sorted alphabetically)
+            await pilot.click(FileDirectoryTree, offset=(3, 1), button=1)
+            await pilot.pause(0.1)
+            assert tree.cursor_line == 1
+            await pilot.click(FileDirectoryTree, offset=(3, 2), button=1)
+            await pilot.pause(0.1)
+            assert tree.cursor_line == 2
+
+    asyncio.run(run())
+    assert selected == []
+    assert quick_opened == []
+
+
+def test_space_on_broken_symlink_requests_quick_open(tmp_path):
+    broken = tmp_path / "broken_link"
+    broken.symlink_to(tmp_path / "does_not_exist")
+
+    quick_opened: list[Path] = []
+
+    class Harness(App[None]):
+        def compose(self) -> ComposeResult:
+            yield FileDirectoryTree(tmp_path)
+
+        def on_file_directory_tree_quick_open_requested(
+            self, event: FileDirectoryTree.QuickOpenRequested
+        ) -> None:
+            quick_opened.append(event.path)
+
+    async def run() -> None:
+        app = Harness()
+        async with app.run_test() as pilot:
+            await pilot.pause(0.2)
+            tree = app.query_one(FileDirectoryTree)
+            tree.focus()
+            tree.cursor_line = 1
+            await pilot.press("space")
+            await pilot.pause(0.1)
+
+    asyncio.run(run())
+    assert quick_opened == [broken]
 
 
 def test_single_click_expands_and_collapses_folders(tmp_path):

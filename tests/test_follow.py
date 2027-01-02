@@ -94,7 +94,26 @@ def test_commands_and_subshells_elsewhere_do_not_move_the_tree(zsh, bash, dirs):
 def test_directory_on_another_machine_is_ignored(zsh, dirs):
     _, other, link = dirs
     assert zsh.update(reports(other, 9, "ssh", host="server")) is None
+    assert zsh.update(reports(other, 9, "ssh", host="")) is None
+    assert (
+        zsh.update(
+            {
+                "name": "pwd_changed",
+                "payload": {"pwd": str(other), "owner": {"pid": 9, "name": "ssh"}},
+            }
+        )
+        is None
+    )
     assert zsh.current == link
+
+
+def test_exec_replaces_reporting_shell_with_silent_shell(zsh, dirs):
+    real, other, _ = dirs
+    # `exec bash` keeps PID 1, drops OSC 7 reporting, and changes argv0.
+    assert zsh.update(runs(1, "bash", other, "bash")) == other
+    # A subshell of the replaced bash is still ignored.
+    assert zsh.update(runs(2, "bash", real, "bash")) is None
+    assert zsh.current == other
 
 
 def test_shell_that_started_under_an_old_host_name_is_followed(zsh, dirs):

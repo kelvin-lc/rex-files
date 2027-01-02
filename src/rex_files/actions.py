@@ -177,9 +177,9 @@ def smart_open_command(
     return ["open", str(path)]
 
 
-def open_smart_default(path: Path) -> subprocess.Popen[bytes]:
+def open_smart_default(path: Path) -> None:
     """Open PATH with the smart default external application."""
-    return _spawn_detached(smart_open_command(path))
+    _spawn_detached(smart_open_command(path))
 
 
 def filter_and_rank_apps(
@@ -347,13 +347,26 @@ def copy_to_clipboard(
     return copied
 
 
-def _spawn_detached(command: Sequence[str]) -> subprocess.Popen[bytes]:
-    return subprocess.Popen(
+def _spawn_detached(command: Sequence[str]) -> None:
+    """Launch COMMAND detached, waiting up to 10s to surface startup errors.
+
+    If COMMAND is still running after 10s (e.g. `rex open` transferring a large
+    file), leave it running in its own session instead of killing it.
+    """
+    proc = subprocess.Popen(
         list(command),
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
         start_new_session=True,
     )
+    try:
+        _, err = proc.communicate(timeout=10)
+    except subprocess.TimeoutExpired:
+        return
+    if proc.returncode:
+        raise ActionError(err.strip() or f"{command[0]} failed")
 
 
 class ActionError(RuntimeError):
@@ -456,6 +469,7 @@ ACTIONS_BEFORE_APPS = (
         subtitle="rex open",
         icon="star",
         run=lambda c: _spawn_detached(["rex", "open", str(c.path)]),
+        on_folders=False,
         on_macos=False,
     ),
 )
@@ -540,9 +554,7 @@ def execute_action(action_id: str, context: ActionContext) -> None:
     """
     if action_id.startswith(APP_PREFIX):
         app = action_id.removeprefix(APP_PREFIX)
-        macos = context.platform == "darwin"
-        opener = ["open", "-a", app] if macos else ["rex", "open"]
-        _spawn_detached([*opener, str(context.path)])
+        _spawn_detached(["open", "-a", app, str(context.path)])
     elif action_id in ACTIONS:
         ACTIONS[action_id].run(context)
     else:

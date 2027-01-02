@@ -57,7 +57,14 @@ def current_block() -> str:
 
 
 def session_id() -> str:
-    return json.loads(run("whoami", "--json"))["session_id"]
+    try:
+        data = json.loads(run("whoami", "--json"))
+    except ValueError as e:
+        raise RexError("rex whoami returned invalid JSON") from e
+    sid = data.get("session_id") if isinstance(data, dict) else None
+    if not isinstance(sid, str) or not sid:
+        raise RexError("could not determine current Rex session (REX_BLOCK may be stale)")
+    return sid
 
 
 def session_layout(session: str) -> Layout:

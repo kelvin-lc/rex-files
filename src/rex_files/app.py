@@ -158,11 +158,9 @@ class FileDirectoryTree(DirectoryTree):
         """Expand/collapse folders on Space; open files with the smart default app."""
         self._last_folder_toggle = None
         node = self.cursor_node
-        if node is not None and node.data is not None:
-            path = Path(node.data.path)
-            if path.is_file():
-                self.post_message(self.QuickOpenRequested(path))
-                return
+        if node is not None and node.data is not None and not node.allow_expand:
+            self.post_message(self.QuickOpenRequested(Path(node.data.path)))
+            return
         super().action_toggle_node()
 
     def _node_for_mouse_event(
@@ -216,7 +214,7 @@ class FileDirectoryTree(DirectoryTree):
                     return
 
             if line is not None and node is not None and path is not None:
-                if not node.allow_expand and path.is_file():
+                if not node.allow_expand:
                     event.stop()
                     event.prevent_default()
                     self._last_folder_toggle = None
@@ -469,10 +467,10 @@ class FileTree(App[None]):
 
     @work(thread=True, exclusive=True, group="menu")
     def open_menu(self, path: Path, root: Path) -> None:
-        is_dir = path.is_dir()
-        binary = False if is_dir else is_binary(path)
-        apps = discover_apps(path, is_dir=is_dir, is_binary_file=binary)
-        items = build_menu_items(path, root, apps=apps, is_dir=is_dir, is_binary_file=binary)
+        folder = is_dir(path)
+        binary = False if folder else is_binary(path)
+        apps = discover_apps(path, is_dir=folder, is_binary_file=binary)
+        items = build_menu_items(path, root, apps=apps, is_dir=folder, is_binary_file=binary)
         chosen, supported = rex.pick(self.session, self.anchor, path.name, items)
         if supported:
             self._run_chosen_action(chosen, path, root)

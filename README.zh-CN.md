@@ -174,6 +174,8 @@ rex-files --help     # 查看所有命令与选项
 | `REX_FILES_CODE_APP` | `Zed` | 双击 / 空格打开代码/文本使用的 macOS 应用（设为空则走系统默认） |
 | `REX_FILES_AUTO` | `1` | 设为 `0` 时关闭 zsh 和 bash 的自动打开与重启恢复 |
 
+请在 shell 配置文件中 `export` 这些环境变量，并放在 `rex-files init` 集成行**之前**，以便新打开的目录树继承它们。
+
 ### 环境自检（`rex-files doctor`）
 
 ```text
@@ -181,7 +183,7 @@ $ rex-files doctor
 rex-files 0.3.3 (darwin)
   ✓ rex      Rex 1.0.1 (API rev 31)
   ✓ pane     REX_BLOCK=block:...
-  ✓ zsh      configured in ~/.zshrc
+  ✓ zsh      active in this pane
   ✓ picker   rex_files_pick loaded (native Rex command-palette menu)
   ✓ apps     Markdown: Typora (/Applications/Typora.app); Code: Zed (/Applications/Zed.app)
   ✓ preview  bat, glow, qlmanage

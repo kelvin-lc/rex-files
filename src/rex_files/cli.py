@@ -47,17 +47,22 @@ environment:
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     command = args[0] if args else ""
+    no_arg_commands = {
+        "auto": (auto, "Open the tree if this pane is alone in its window."),
+        "resume": (resume, "Turn a restored tree pane back into a tree beside its partner."),
+        "_adopt": (adopt, "Internal: relabel a pre-0.3.3 tree pane to the current label."),
+    }
     try:
         if command == "init":
             return init(args[1:])
         if command == "doctor":
             return doctor(args[1:])
-        if command == "auto":
-            return auto()
-        if command == "resume":
-            return resume()
-        if command == "_adopt":
-            return adopt()
+        if command in no_arg_commands:
+            handler, description = no_arg_commands[command]
+            argparse.ArgumentParser(
+                prog=f"rex-files {command}", description=description
+            ).parse_args(args[1:])
+            return handler()
         if command == "_follow":
             return follow(args[1:])
         options = parse_open_args(args)
@@ -119,7 +124,7 @@ def parse_open_args(args: list[str]) -> argparse.Namespace:
     return parser.parse_args(args)
 
 
-def open_tree(width: int, side: str, anchor: str | None = None) -> None:
+def open_tree(width: int, side: str, anchor: str | None = None, *, focus: bool = True) -> None:
     """Split ANCHOR (default: this pane) and run the tree in the new pane."""
     anchor = anchor or rex.current_block()
     session = rex.session_id()
@@ -134,6 +139,13 @@ def open_tree(width: int, side: str, anchor: str | None = None) -> None:
         os.getcwd(),
         "--label",
         rex.TREE_LABEL,
+        *([] if focus else ["--focus=false"]),
+        "--env",
+        "PATH",
+        "--env",
+        "REX_FILES_MD_APP",
+        "--env",
+        "REX_FILES_CODE_APP",
         "--",
         sys.executable,
         "-m",
@@ -175,7 +187,7 @@ def auto() -> int:
     me = rex.current_block()
     layout = rex.session_layout(rex.session_id())
     if rex.window_block_count(layout, me) == 1:
-        open_tree(_default_width(), _default_side(), me)
+        open_tree(_default_width(), _default_side(), me, focus=False)
     return 0
 
 
@@ -188,8 +200,11 @@ def resume() -> int:
     """
     me = rex.current_block()
     session = rex.session_id()
-    anchor = rex.find_partner(rex.session_layout(session), me)
+    layout = rex.session_layout(session)
+    anchor = rex.find_partner(layout, me)
     if anchor is None:
+        if rex.block_labels(layout).get(me) != rex.TREE_LABEL:
+            raise rex.RexError("nothing beside this pane to follow")
         # Nothing to follow. Rex keeps a pane whose program exits right after
         # it starts (to show startup errors), so close the pane explicitly.
         rex.close_block(me)

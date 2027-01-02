@@ -86,11 +86,12 @@ def _check_shell(env: Mapping[str, str], home: Path) -> Check:
     shells = ["zsh", "bash"]
     if Path(env.get("SHELL", "")).name == "bash":
         shells.reverse()
+    disabled = " (disabled via REX_FILES_AUTO=0)" if env.get("REX_FILES_AUTO") == "0" else ""
+    block = env.get("REX_BLOCK")
+    if block and env.get("_REX_FILES_PANE") == block:
+        return Check(name=shells[0], status="ok", detail=f"active in this pane{disabled}")
     for shell in shells:
         if _file_contains(home / f".{shell}rc", f"rex-files init {shell}"):
-            disabled = (
-                " (disabled via REX_FILES_AUTO=0)" if env.get("REX_FILES_AUTO") == "0" else ""
-            )
             return Check(name=shell, status="ok", detail=f"configured in ~/.{shell}rc{disabled}")
     shell = shells[0]
     line = f'[[ -n $REX_BLOCK ]] && eval "$(rex-files init {shell})"'
@@ -113,7 +114,7 @@ def _check_picker(
                 return Check(name="picker", status="ok", detail=detail)
         except rex.RexError:
             pass
-    init_lua = Path(env.get("XDG_CONFIG_HOME", str(home / ".config"))) / "rex" / "init.lua"
+    init_lua = Path(env.get("XDG_CONFIG_HOME") or (home / ".config")) / "rex" / "init.lua"
     if not _file_contains(init_lua, rex.PICK_ACTION):
         return Check(
             name="picker",
