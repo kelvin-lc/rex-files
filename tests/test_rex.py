@@ -117,6 +117,13 @@ def test_current_block_needs_rex(monkeypatch):
         rex.current_block()
 
 
+@pytest.mark.parametrize("output", ["{}", '{"session_id": null}', '{"session_id": ""}', "not json"])
+def test_session_id_raises_rex_error_when_missing_or_invalid(monkeypatch, output):
+    monkeypatch.setattr(rex, "run", lambda *_args, **_kw: output)
+    with pytest.raises(rex.RexError):
+        rex.session_id()
+
+
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [

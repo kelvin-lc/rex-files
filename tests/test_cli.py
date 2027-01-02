@@ -184,6 +184,7 @@ def test_zsh_integration_parses(tmp_path, capsys):
     script = tmp_path / "rex-files.zsh"
     script.write_text(capsys.readouterr().out)
     subprocess.run(["zsh", "-n", str(script)], check=True)
+    subprocess.run(["zsh", "-u", "-c", f'source "{script}"'], check=True)
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="bash is not installed")

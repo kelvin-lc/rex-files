@@ -112,3 +112,33 @@ def test_doctor_linux_hints_do_not_suggest_brew(tmp_path):
     assert "init bash" in (by_name["bash"].hint or "")
     assert "brew" not in (by_name["preview"].hint or "")
     assert "batcat" in (by_name["preview"].hint or "")
+
+
+def test_doctor_detects_active_pane_integration_without_rc_file(tmp_path):
+    checks = run_checks(
+        env={"REX_BLOCK": "block:1", "_REX_FILES_PANE": "block:1", "SHELL": "/bin/zsh"},
+        platform="darwin",
+        home=tmp_path,
+        which=lambda _name: None,
+        resolve_app=lambda _name: None,
+    )
+    by_name = {c.name: c for c in checks}
+    assert by_name["zsh"].status == "ok"
+    assert "active in this pane" in by_name["zsh"].detail
+
+
+def test_doctor_empty_xdg_config_home_falls_back_to_dot_config(tmp_path):
+    init_lua = tmp_path / ".config" / "rex" / "init.lua"
+    init_lua.parent.mkdir(parents=True)
+    init_lua.write_text('rex.action{ name = "rex_files_pick" }\n')
+
+    checks = run_checks(
+        env={"XDG_CONFIG_HOME": ""},
+        platform="linux",
+        home=tmp_path,
+        which=lambda _name: None,
+        resolve_app=lambda _name: None,
+    )
+    picker = next(c for c in checks if c.name == "picker")
+    assert picker.status == "ok"
+    assert str(init_lua) in picker.detail
