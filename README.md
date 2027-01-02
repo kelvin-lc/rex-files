@@ -196,7 +196,7 @@ sidebars inherit them.
 
 ```text
 $ rex-files doctor
-rex-files 0.3.3 (darwin)
+rex-files 0.3.4 (darwin)
   ✓ rex      Rex 1.0.1 (API rev 31)
   ✓ pane     REX_BLOCK=block:...
   ✓ zsh      active in this pane
