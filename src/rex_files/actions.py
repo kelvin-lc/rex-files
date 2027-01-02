@@ -13,7 +13,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from rex_files import rex
-from rex_files.follow import is_dir as _is_dir
 from rex_files.preview import MARKDOWN_SUFFIXES, is_binary, open_quicklook
 
 # Default macOS apps for Spacebar quick-open (overridable via env vars).
@@ -237,7 +236,7 @@ def discover_apps(
     """Discover macOS apps that can open PATH, ranked with common apps first."""
     if platform != "darwin":
         return []
-    is_dir = _is_dir(path) if is_dir is None else is_dir
+    is_dir = path.is_dir() if is_dir is None else is_dir
     if is_dir:
         extra_names = DIR_EXTRA_APPS
     else:
@@ -349,11 +348,17 @@ def copy_to_clipboard(
 
 
 def _spawn_detached(command: Sequence[str]) -> None:
+    """Launch COMMAND detached, waiting up to 10s to surface startup errors.
+
+    If COMMAND is still running after 10s (e.g. `rex open` transferring a large
+    file), leave it running in its own session instead of killing it.
+    """
     proc = subprocess.Popen(
         list(command),
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         text=True,
+        errors="replace",
         start_new_session=True,
     )
     try:

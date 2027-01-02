@@ -194,6 +194,35 @@ def test_single_click_broken_symlink_and_fifo_only_selects(tmp_path):
     assert quick_opened == []
 
 
+def test_space_on_broken_symlink_requests_quick_open(tmp_path):
+    broken = tmp_path / "broken_link"
+    broken.symlink_to(tmp_path / "does_not_exist")
+
+    quick_opened: list[Path] = []
+
+    class Harness(App[None]):
+        def compose(self) -> ComposeResult:
+            yield FileDirectoryTree(tmp_path)
+
+        def on_file_directory_tree_quick_open_requested(
+            self, event: FileDirectoryTree.QuickOpenRequested
+        ) -> None:
+            quick_opened.append(event.path)
+
+    async def run() -> None:
+        app = Harness()
+        async with app.run_test() as pilot:
+            await pilot.pause(0.2)
+            tree = app.query_one(FileDirectoryTree)
+            tree.focus()
+            tree.cursor_line = 1
+            await pilot.press("space")
+            await pilot.pause(0.1)
+
+    asyncio.run(run())
+    assert quick_opened == [broken]
+
+
 def test_single_click_expands_and_collapses_folders(tmp_path):
     empty = tmp_path / "aaa_empty"
     empty.mkdir()

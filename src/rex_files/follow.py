@@ -113,6 +113,7 @@ class DirectoryTracker:
         if not isinstance(pwd, str) or not pwd:
             return None
         if owner.get("name") == "ssh":
+            # Whatever ssh reports is a remote path, even without a host name.
             return None
         host, path = split_report(pwd)
         # A shell keeps the host name it started with, which a change of network

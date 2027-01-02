@@ -124,7 +124,7 @@ def parse_open_args(args: list[str]) -> argparse.Namespace:
     return parser.parse_args(args)
 
 
-def open_tree(width: int, side: str, anchor: str | None = None) -> None:
+def open_tree(width: int, side: str, anchor: str | None = None, *, focus: bool = True) -> None:
     """Split ANCHOR (default: this pane) and run the tree in the new pane."""
     anchor = anchor or rex.current_block()
     session = rex.session_id()
@@ -139,6 +139,7 @@ def open_tree(width: int, side: str, anchor: str | None = None) -> None:
         os.getcwd(),
         "--label",
         rex.TREE_LABEL,
+        *([] if focus else ["--focus=false"]),
         "--env",
         "PATH",
         "--env",
@@ -186,7 +187,7 @@ def auto() -> int:
     me = rex.current_block()
     layout = rex.session_layout(rex.session_id())
     if rex.window_block_count(layout, me) == 1:
-        open_tree(_default_width(), _default_side(), me)
+        open_tree(_default_width(), _default_side(), me, focus=False)
     return 0
 
 
@@ -229,13 +230,8 @@ def adopt() -> int:
 
 def follow(args: list[str]) -> int:
     """Internal: run the tree in a pane that open_tree created."""
-    parser = argparse.ArgumentParser(prog="rex-files _follow")
-    parser.add_argument("anchor")
-    parser.add_argument("session")
-    parser.add_argument("width", type=_percent)
-    parser.add_argument("side", choices=SIDES)
-    options = parser.parse_args(args)
+    anchor, session, width, side = args
     from rex_files.app import run_tree
 
-    run_tree(options.anchor, options.session, options.width, options.side)
+    run_tree(anchor, session, int(width), side)
     return 0

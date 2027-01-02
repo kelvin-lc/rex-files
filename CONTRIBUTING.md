@@ -46,7 +46,7 @@ src/rex_files/
 
 - **Keep pure logic testable without Rex or macOS.** Pass `platform`, `which`, `resolve_app`,
   `env`, or `rex_run` as injectable arguments so the tests pass anywhere. CI runs them on
-  Ubuntu with Python 3.10 and 3.13; run them on macOS yourself when you change macOS code.
+  Ubuntu with Python 3.10 and 3.14; run them on macOS yourself when you change macOS code.
 - **Keep dependencies minimal.** Currently `textual` is the only runtime dependency; prefer the
   standard library and OS-native tools over adding new packages.
 - **Run all checks before opening a PR:**

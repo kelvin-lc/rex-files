@@ -223,11 +223,18 @@ def test_actions_that_open_something(spawned, action, platform, command):
 
 
 def test_spawn_detached_reports_failure(monkeypatch):
+    captured: dict[str, object] = {}
     proc = MagicMock(returncode=1)
     proc.communicate.return_value = (None, "remote control is disabled\n")
-    monkeypatch.setattr(actions.subprocess, "Popen", lambda *_args, **_kw: proc)
+
+    def fake_popen(cmd, **kw):
+        captured.update(kw)
+        return proc
+
+    monkeypatch.setattr(actions.subprocess, "Popen", fake_popen)
     with pytest.raises(ActionError, match="remote control is disabled"):
         actions._spawn_detached(["rex", "open", "/repo/a.txt"])
+    assert captured.get("errors") == "replace"
 
 
 def test_spawn_detached_falls_back_when_stderr_is_empty(monkeypatch):
@@ -327,6 +334,7 @@ def test_discover_apps_finds_real_apps_on_macos(tmp_path):
     f.write_text("hello\n")
     apps = actions.discover_apps(f)
     assert apps
+    assert any(app.is_default for app in apps)
     assert all(Path(app.path).exists() for app in apps)
 
 

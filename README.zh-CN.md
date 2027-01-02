@@ -183,7 +183,7 @@ $ rex-files doctor
 rex-files 0.3.3 (darwin)
   ✓ rex      Rex 1.0.1 (API rev 31)
   ✓ pane     REX_BLOCK=block:...
-  ✓ zsh      configured in ~/.zshrc
+  ✓ zsh      active in this pane
   ✓ picker   rex_files_pick loaded (native Rex command-palette menu)
   ✓ apps     Markdown: Typora (/Applications/Typora.app); Code: Zed (/Applications/Zed.app)
   ✓ preview  bat, glow, qlmanage
